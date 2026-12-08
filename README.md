@@ -12,9 +12,9 @@
 
 # word-atlas-android
 
-**把词光装进手机：完全离线的安卓版。**
+**把词光装进手机，完全离线。**
 
-7,298 个雅思词条 · 原创插画 · 内置英美语音 · 真题例句 · 零权限 · 断网可用
+7,298 个雅思词条，原创插画，内置英美音与例句录音，零权限，断网可用。
 
 [![Code: MIT](https://img.shields.io/badge/Code-MIT-17283B?style=flat-square)](LICENSE)
 [![Dataset: CC BY 4.0 + BY-SA](https://img.shields.io/badge/Dataset-CC_BY_4.0_%2B_BY--SA-AD5038?style=flat-square)](CONTENT_LICENSE.md)
@@ -29,7 +29,7 @@
 
 ## 与上游 word-atlas 的区别
 
-内容相同，运行方式不同。上游管怎么把词背下来，这个仓库管怎么让它在没有网络、没有服务器、没有系统语音包的手机上跑起来。
+内容相同，运行方式不同。上游解决「怎么把词背下来」，这个仓库解决「怎么让它在没有网络、没有服务器、也没有系统语音包的手机上跑起来」。下面只写改动过的地方。
 
 ### 一张表看清
 
@@ -115,7 +115,7 @@
 | 插画 | **7,298** 幅，512 px WebP，另带缩略图 |
 | 录音 | **29,402** 段：英音、美音、两句例句朗读（日常 7,298 + 雅思语境 7,298），以及 105 个同形异音词的第二读音（分享版里 76 个词的两个读音都用 Commons 真人录音；OALDPEX 真人版仅限私用构建） |
 | 复习 | TS-FSRS 间隔复习，目标记忆率可调 |
-| 功能 | 今日、图鉴、词卡、词汇星图（WebGL2）、四类练习、打字练习、查词历史、外部查词（PROCESS_TEXT / 分享）、查词兜底（ECDICT 音标 / 释义）、导出 / 恢复备份（含与网页版互通） |
+| 功能 | 今日、图鉴、词卡、词汇星图（WebGL2）、四类练习、打字练习、查词历史、外部查词（PROCESS_TEXT / 分享）、查词兜底（ECDICT 音标 / 释义）、导出 / 恢复备份（含与网页版互通）、Anki CSV 导出 |
 | 数据存放 | 本地优先，无账号无服务器，记录只在这台设备上 |
 
 内容来源同样一致：释义、例句与搭配由大语言模型按统一词典规范撰写，插画由图像模型逐词绘制，例句朗读由 ElevenLabs 合成。经过自动结构与一致性校验，但**尚未逐条人工审校**，可能有错。不是官方雅思词表，也不承诺提分。
@@ -145,11 +145,11 @@ APK 不进仓库（`.gitignore` 已排除）。两种方式：
 
 | 产物 | 单词发音 | 用途 |
 | :--- | :--- | :--- |
-| `word-atlas-android-v1.1.3.apk` | ElevenLabs 原版 + 76 个词的 Commons 真人录音 | 分享 / 公开分发 |
-| `word-atlas-android-v1.1.3_O.apk` | OALDPEX 真人（牛津大学出版社） | 仅自用，不得公开分发 |
+| `word-atlas-android-v1.2.0.apk` | ElevenLabs 原版 + 76 个词的 Commons 真人录音 | 分享 / 公开分发 |
+| `word-atlas-android-v1.2.0_O.apk` | OALDPEX 真人（牛津大学出版社） | 仅自用，不得公开分发 |
 
 ```bash
-adb install -r word-atlas-android-v1.1.3.apk
+adb install -r word-atlas-android-v1.2.0.apk
 ```
 
 两个包同一包名，不能同时安装；切换时覆盖安装即可，学习记录保留。
@@ -158,10 +158,11 @@ adb install -r word-atlas-android-v1.1.3.apk
 
 ## 版本
 
-当前 **v1.1.3**（versionCode 17）。每个版本的改动与校验值见 [Releases](https://github.com/H1DDENADM1N/word-atlas-android/releases)。
+当前 **v1.2.0**（versionCode 18）。每个版本的改动与校验值见 [Releases](https://github.com/H1DDENADM1N/word-atlas-android/releases)。
 
 | 版本 | 一句话 |
 | :--- | :--- |
+| **v1.2.0** | **同步上游到 2026-12，并把「导出 Anki CSV」补上**：学过与收藏的词导成 7 列（Word / IPA / Meaning / CEFR / Topic / Status / Tags），UTF-8 带 BOM，Anki 和 Excel 都能直接读。上游这一轮带来的改动：选择题的答案不再固定在同一位，干扰项不再和正确答案共享释义；练习从全库取词，不再只在前 60 个里抽；进度保存失败会重试，恢复备份时校验内层版本，导出的目录不安全就拒收；分享卡按整场学过的词计数；拼写输入不越过可见槽位，播完发音焦点回到输入框；听写的「再听一遍」可点；话题筛选换行后 19 个话题都看得见；星图反复进出不再耗尽 WebGL2 上下文；英文字体只打包用到的字形。手机侧的补丁一条没丢，36 处冲突逐条合过，词库仍是本分支的 17 列表 |
 | **v1.1.3** | **词源图景补到 97.8%**：词源词典换成 COCA 40,000 词表（39,875 条，上一版 19,996 条），有词源的词条从 6,754 到 **7,139**，英式拼写与不规则复数按词典自己的词头归一（`colour → color`、`children → child`）；同根词 6,668 → 7,046 张卡（30,238 → 32,017 条链接），补充近义 +706。重写解析器以适配新版竖排表格，顺手洗掉源数据里 124 条残留的生成指令（`严格按照“……”这样的句式……`）与被截断的 10 条小结（`very`、`danger`、`eager` 等）。释义、例句、插画与录音一条未动 |
 | **v1.1.2** | **七处真机细节收尾**：顶栏指南针与搜索框严格共线（原先受行盒基线影响高了 3 px）；例句速度的 −/+ 换成几何图标，与滑条同轴线；手机词卡插画恢复 1:1 方形，不再被 4:3 的框裁掉上下各 12.5%；图鉴的大星图与今日页的迷你星图一样，把当天新学的词标成金色；学习起点 A1…C2 在 320 px 与 110% 界面缩放下六档等分，C2 不再被裁；「清空学习记录」在所有主题下固定为红色警告色（深色 Material Expressive 原本是近白的粉）；极光主题打开词卡时恢复 `blur(6px)` 高斯模糊，并在卡片打开期间冻结极光动画，避免 Android WebView 采样移动图层时闪帧。词条、插画与录音一条未动 |
 | **v1.1.1** | **进度条小部件每小时整点自动更新**：Web 层发布快照时附带未来 25 个本地整点的「还剩 N 步 / 待复习 N / 新词 N / 约 N 分钟」投影（FSRS 仍在 Web 侧算，原生只查表）；`WidgetKeepAlive` 在每个整点重新拉取快照并刷新三张卡，App 没打开时卡片陆续到期，桌面数字也会自己往前走。时钟跳变、亮屏、系统 30 分钟周期更新都会重新对齐，跨进程重启能补刷。依旧零权限、零通知、零联网：普通 Service + 主线程定时器，没有精确闹钟和前台服务。**三种例句的朗读速度分开可调**：日常、雅思语境、真题各有一档 0.1×–3.0×（步进 0.1，默认 1.0×），只影响例句、不动单词，和主题一样不随备份迁移。**顶栏换成搜索框**：手机上不再显示「词光 Word Atlas」文字，搜索框占满整行；今日、图鉴、我的滚到顶再向下拉即可唤起搜索，词卡在最顶部继续下拉即可关闭（右上角圆形 X 因此去掉）。**今日的两个入口直落列表**：学习路线 A1…C2 与话题瓷砖都以 `view=list` 打开图鉴，并将难度 / 话题 chip 滑到视野中央。**打字练习接受英美两种拼写**（61 组对照，整句同样比对），跳过与看答案不再算作 100% 正确 |
@@ -214,9 +215,9 @@ python3 scripts/android/build_apk.py
 python3 scripts/android/build_apk.py --flavors share
 python3 scripts/android/build_apk.py --flavors private
 
-# → word-atlas-android-v1.1.2.apk      （分享版，原版发音）
-# → word-atlas-android-v1.1.2_O.apk    （私用版，OALDPEX 真人发音）
-adb install -r word-atlas-android-v1.1.2.apk
+# → word-atlas-android-v1.2.0.apk      （分享版，原版发音）
+# → word-atlas-android-v1.2.0_O.apk    （私用版，OALDPEX 真人发音）
+adb install -r word-atlas-android-v1.2.0.apk
 ```
 
 两个包共用同一份 Web bundle、内联数据、`base.apk` 与 `classes.dex`，只在打包阶段换单词音源；`--skip-web` 可以复用上一次的 `dist-android`。
@@ -310,8 +311,8 @@ b2_environment = [w for w in words if w["cefr"] == "B2" and w["topic"] == "envir
 
 > 真题例句与音节标注分别导入自第三方的《雅思真题例句词典》与《牛津高阶》词典数据，**不在上表的 CC BY 4.0 范围内**；源文件不进仓库（`.gitignore` 已排除），随 APK 分发的只有导入后的索引。公开发布包的单词发音大部分是上游原版（CC BY 4.0），但 76 个同形异音词的 152 个文件来自 Wikimedia Commons，按各自的 CC BY-SA / CC0 / 公有领域授权分发，**不属于 CC BY 4.0**；如私用导入 OALDPEX，那批录音同样不在 CC BY 4.0 范围内。完整说明见 [CONTENT_LICENSE.md](CONTENT_LICENSE.md)。
 
-原版应用与词库内容由 [@designfuchen](https://github.com/designfuchen) 制作并开源，见 [designfuchen/word-atlas](https://github.com/designfuchen/word-atlas)（76 个同形异音词的 Commons 录音除外，作者与授权见 [docs/audio-credits.md](docs/audio-credits.md)）。本仓库基于其 `main`（`99c00767`）派生，只做安卓离线封装。原版内容与设计归上游作者；这个分支自己的问题请提到本仓库。
+原版应用与词库内容由 [@designfuchen](https://github.com/designfuchen) 制作并开源，见 [designfuchen/word-atlas](https://github.com/designfuchen/word-atlas)（76 个同形异音词的 Commons 录音除外，作者与授权见 [docs/audio-credits.md](docs/audio-credits.md)）。本仓库基于其 `main`（`99c00767`）派生，只做安卓离线封装；2026-12 又把上游 `main` 同步到 `d28dfe0b`（合并提交 `89e7e0f1`）。原版内容与设计归上游作者；这个分支自己的问题请提到本仓库。
 
 ---
 
-如果这个离线版对你有用，请给本分支点个 Star。
+上册前先看一眼 [已知限制](#已知限制)：它能做的事都在这里，做不到的也写在这里。

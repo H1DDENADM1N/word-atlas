@@ -29,7 +29,7 @@
 
 ## How it differs from upstream word-atlas
 
-In one line: **same content, different runtime.** Upstream is about getting the words into your head; this repository is about making the app run on a phone with no network, no server and no system speech pack.
+Same content, different runtime. Upstream is about getting the words into your head. This repository is about making the app run on a phone with no network, no server and no system speech pack. Only the changed parts are listed below.
 
 ### At a glance
 
@@ -111,7 +111,7 @@ Full implementation notes, size breakdown and per-issue write-ups: **[docs/andro
 | Illustrations | **7,298**, 512 px WebP, with thumbnails |
 | Recordings | **29,402**: UK, US, and both example sentences read aloud (7,298 daily + 7,298 IELTS context), plus a second reading for 105 heteronyms (in the share build, 76 words use human Commons recordings for both readings; the OALDPEX human takes are private-build only) |
 | Review | TS-FSRS spaced repetition with a configurable target retention |
-| Features | Today, atlas, word card, vocabulary star map (WebGL2), four drill types, typing practice, lookup history, lookup from other apps (PROCESS_TEXT / share), backup export / restore (including exchange with the web edition) |
+| Features | Today, atlas, word card, vocabulary star map (WebGL2), four drill types, typing practice, lookup history, lookup from other apps (PROCESS_TEXT / share), backup export / restore (including exchange with the web edition), Anki CSV export |
 | Data | Local-first: no account, no server, records stay on this device |
 
 Content provenance is the same too: glosses, examples and collocations were written by a large language model against one shared dictionary spec, illustrations were drawn per word by an image model, and example narration was synthesised with ElevenLabs. Everything passed automated structural and consistency checks but has **not been reviewed word by word by a human**, so mistakes are possible. This is not an official IELTS word list and promises no score.
@@ -141,11 +141,11 @@ The APKs are not in the repository (`.gitignore` excludes them). Two ways in:
 
 | Artifact | Word audio | Use |
 | :--- | :--- | :--- |
-| `word-atlas-android-v1.1.3.apk` | Original ElevenLabs + Commons human takes for 76 words | Share / public distribution |
-| `word-atlas-android-v1.1.3_O.apk` | OALDPEX human (Oxford University Press) | Personal use only, never redistribute |
+| `word-atlas-android-v1.2.0.apk` | Original ElevenLabs + Commons human takes for 76 words | Share / public distribution |
+| `word-atlas-android-v1.2.0_O.apk` | OALDPEX human (Oxford University Press) | Personal use only, never redistribute |
 
 ```bash
-adb install -r word-atlas-android-v1.1.3.apk
+adb install -r word-atlas-android-v1.2.0.apk
 ```
 
 Both packages share one package name and cannot be installed side by side; installing over keeps your study records.
@@ -154,10 +154,11 @@ Requires **Android 7.0 (API 24)** or newer; arm64 devices are the best experienc
 
 ## Versions
 
-Current **v1.1.3** (versionCode 17). Per-release changes and checksums are in [Releases](https://github.com/H1DDENADM1N/word-atlas-android/releases).
+Current **v1.2.0** (versionCode 18). Per-release changes and checksums are in [Releases](https://github.com/H1DDENADM1N/word-atlas-android/releases).
 
 | Version | In one line |
 | :--- | :--- |
+| **v1.2.0** | **Upstream synced to 2026-12, plus Anki export**: studied and bookmarked words leave as a 7-column CSV (Word / IPA / Meaning / CEFR / Topic / Status / Tags) in UTF-8 with a BOM, so Anki and Excel both open it as is. What upstream brought this round: quiz answers are no longer pinned to one position and distractors no longer share a gloss with the answer; practice draws from the whole pool instead of the first 60 words; a failed progress save is retried, a restored backup is checked against its inner version, and an unsafe export directory is refused; the share card counts every word studied in the session; spelling input stays inside the visible slots and focus returns after a pronunciation; the dictation "listen again" button is clickable; topic filters wrap so all 19 topics are reachable; the star map stops exhausting WebGL2 contexts when you leave and re-enter it; the Latin face ships only the glyphs in use. Every phone-side patch survived, all 36 conflicts were merged by hand, and the dataset is still this fork's 17-column build |
 | **v1.1.3** | **Etymology reaches 97.8%**: the etymology dictionary moves to COCA's 40,000 headwords (39,875 records, up from 19,996), so 6,754 cards become **7,139**, with British spellings and irregular plurals mapped onto the dictionary's own headword (`colour → color`, `children → child`). Same-root rows go from 6,668 cards / 30,238 links to 7,046 / 32,017, and the synonym notes add 706 words. The parser is rewritten for the edition's table markup, and the import also strips 124 leftover generator instructions (`严格按照“…”这样的句式…`) and completes 10 summaries that used to stop mid-sentence (`very`, `danger`, `eager`). No meaning, example, illustration or recording changed |
 | **v1.1.2** | **Seven real-device polish fixes**: the compass mark and the search field now share one centre line (a line-box descender had lifted the mark by 3 px); the −/+ speed steppers are geometric icons aligned with the slider; phone word-card art is square again instead of losing 12.5% off the top and bottom; the full atlas sky marks today's new words in gold just like the mini sky on Today; A1…C2 split the available width evenly at 320 px and 110% interface scale, so C2 is never clipped; "Clear study records" is always warning red (dark Material Expressive used to render it as near-white pink); and the aurora skin gets its `blur(6px)` back behind a word card, with the ribbon animation frozen while the card is open so Android WebView never samples a moving layer. No word, illustration or recording changed |
 | **v1.1.1** | **The progress widget refreshes on every hour boundary**: the page publishes 25 hourly projections of the four figures (FSRS stays in the web layer; native only looks up the row for the current hour), and `WidgetKeepAlive` pulls a fresh snapshot on the hour and re-renders all three cards — the numbers keep pace with cards coming due even when the app is closed. Still zero permissions, no notification, no exact alarm, no foreground service. **Each kind of example gets its own reading speed**: daily, IELTS-context and exam sentences each run 0.1×–3.0× in 0.1 steps (default 1.0×), examples only, and — like the theme — the speeds never travel with a backup. **The header is now the search field**: the wordmark is gone on phones, and on Today / Atlas / Me a pull at the very top opens the palette; a word card is closed by pulling it down (the round X is gone). **Today's level and topic entries open the atlas as a list** with the matching chip slid into view. **Typing accepts either British or American spelling** (61 groups, sentences included), and skipped or revealed items no longer score as correct |
@@ -210,9 +211,9 @@ python3 scripts/android/build_apk.py
 python3 scripts/android/build_apk.py --flavors share
 python3 scripts/android/build_apk.py --flavors private
 
-# → word-atlas-android-v1.1.2.apk      (share build, original audio)
-# → word-atlas-android-v1.1.2_O.apk    (private build, OALDPEX human audio)
-adb install -r word-atlas-android-v1.1.2.apk
+# → word-atlas-android-v1.2.0.apk      (share build, original audio)
+# → word-atlas-android-v1.2.0_O.apk    (private build, OALDPEX human audio)
+adb install -r word-atlas-android-v1.2.0.apk
 ```
 
 Both packages share one Web bundle, one set of inlined data, one `base.apk` and one `classes.dex`; only the word audio is swapped at packaging time. `--skip-web` reuses the previous `dist-android`.
@@ -303,8 +304,8 @@ b2_environment = [w for w in words if w["cefr"] == "B2" and w["topic"] == "envir
 
 > The exam sentences and syllable marks were imported from the third-party *IELTS Exam Sentence Dictionary* and from *Oxford Advanced Learner's Dictionary* data respectively, and are **not** covered by the CC BY 4.0 line above; the source files are not in the repository (`.gitignore` excludes them) and only the imported indexes ship in the APK. Most word audio in the public build is upstream's original (CC BY 4.0), but the 152 files for the 76 heteronyms come from Wikimedia Commons and are distributed under their own CC BY-SA / CC0 / public-domain terms, so they are **not** CC BY 4.0 either; the same applies to OALDPEX audio in a private build. Full details in [CONTENT_LICENSE.md](CONTENT_LICENSE.md).
 
-The original app and dataset were made and open-sourced by [@designfuchen](https://github.com/designfuchen), see [designfuchen/word-atlas](https://github.com/designfuchen/word-atlas) (except the Commons recordings for the 76 heteronyms, credited in [docs/audio-credits.md](docs/audio-credits.md)). This repository is derived from its `main` (`99c00767`) and only adds the offline Android shell; the credit belongs upstream, the bugs belong here.
+The original app and dataset were made and open-sourced by [@designfuchen](https://github.com/designfuchen), see [designfuchen/word-atlas](https://github.com/designfuchen/word-atlas) (except the Commons recordings for the 76 heteronyms, credited in [docs/audio-credits.md](docs/audio-credits.md)). This repository is derived from its `main` (`99c00767`) and only adds the offline Android shell, resynced to upstream `main` at `d28dfe0b` in 2026-12 (merge `89e7e0f1`); the credit belongs upstream, the bugs belong here.
 
 ---
 
-If this offline build is useful to you, a star on this fork is appreciated.
+Read [Known limits](#known-limits) before installing: what it cannot do is listed there too.

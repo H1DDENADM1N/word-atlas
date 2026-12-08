@@ -46,7 +46,7 @@ TTS = ANDROID / "vendor" / "tts"
 PKG = "tech.wordatlas.app"
 # Bump this for every release: Android only accepts an equal or higher code on
 # upgrade, so an APK that reuses the old one silently refuses to install over it.
-VERSION_CODE = 17
+VERSION_CODE = 18
 # The display version lives in package.json and nowhere else — the shell reads
 # it back from the package manager at runtime instead of hardcoding a copy.
 VERSION_NAME = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["version"]
@@ -411,6 +411,11 @@ def ensure_keystore(java_home: Path) -> None:
 
 
 def align_and_sign(build_tools: Path, java_home: Path, unaligned: Path, out: Path) -> Path:
+    # apksigner.bat resolves its JVM through JAVA_HOME, which the wrapper script
+    # does not inherit from the shell that started this build.
+    tools_env = os.environ.copy()
+    tools_env["JAVA_HOME"] = str(java_home)
+    tools_env["PATH"] = str(java_home / "bin") + os.pathsep + tools_env.get("PATH", "")
     log(f"aligning {out.name}")
     aligned = BUILD / f"aligned-{out.stem}.apk"
     if aligned.exists():
@@ -433,11 +438,11 @@ def align_and_sign(build_tools: Path, java_home: Path, unaligned: Path, out: Pat
         "--v3-signing-enabled", "true",
         "--out", out,
         aligned,
-    ])
+    ], env=tools_env)
     run([
         build_tools / ("apksigner.bat" if os.name == "nt" else "apksigner"),
         "verify", "--print-certs", out,
-    ])
+    ], env=tools_env)
     return out
 
 
