@@ -11,6 +11,7 @@
     "preview": "vite preview --host 0.0.0.0",
     "test": "node --import tsx --test src/**/*.test.ts",
     "pretest": "node scripts/check-shape-tokens.mjs",
+    "test:py": "python3 -m unittest discover -s scripts -p 'test_*.py' -v",
     "check:atlas": "node scripts/check-atlas.mjs",
     "check:pron": "python3 scripts/atlas/apply_pron.py --check",
     "pron": "python3 scripts/atlas/apply_pron.py",
@@ -19,6 +20,7 @@
     "render:cards": "node scripts/render-cards.mjs",
     "pack:public": "python3 scripts/package_public.py --out ../开源发布/word-atlas",
     "format": "prettier --write src vite.config.ts scripts/*.mjs package.json tsconfig.json",
+    "format:check": "prettier --check src vite.config.ts scripts/*.mjs package.json tsconfig.json",
     "check:shape": "node scripts/check-shape-tokens.mjs",
     "gen:motion": "node scripts/gen-motion.mjs"
   },

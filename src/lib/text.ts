@@ -131,12 +131,30 @@ export const normalize = (s: string) =>
     .trim()
     .toLowerCase();
 
+/**
+ * Murmur3 finalizer: every input bit flips about half of the output bits, so
+ * consecutive seeds (Date.now() + i in a session) start from unrelated states.
+ */
+function mix32(h: number) {
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
+  return h >>> 0;
+}
+
 export function shuffle<T>(xs: T[], seed = Math.random() * 2 ** 31): T[] {
   const out = [...xs];
-  let x = Math.floor(seed) || 1;
+  // The LCG below moves a state by a fixed step per seed, so mix the seed first:
+  // without it, a run of consecutive seeds keeps the same slot for hundreds of
+  // steps and the same option (D) gets the correct answer for a whole session.
+  const n = Math.floor(seed);
+  let x = mix32((n >>> 0) ^ mix32(Math.floor(n / 2 ** 32) >>> 0)) || 1;
   for (let i = out.length - 1; i > 0; i--) {
     x = (Math.imul(1664525, x) + 1013904223) >>> 0;
-    const j = x % (i + 1);
+    // Scale the whole 32-bit state: the low bits of this LCG just alternate.
+    const j = Math.floor((x / 2 ** 32) * (i + 1));
     [out[i], out[j]] = [out[j], out[i]];
   }
   return out;

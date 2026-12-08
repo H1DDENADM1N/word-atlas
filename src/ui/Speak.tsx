@@ -11,6 +11,7 @@ export function Speak({
   rate = 1,
   className = "",
   kbd,
+  onPlay,
 }: {
   url: string | null;
   text: string;
@@ -20,6 +21,7 @@ export function Speak({
   rate?: number;
   className?: string;
   kbd?: string;
+  onPlay?: () => void;
 }) {
   const [on, setOn] = useState(false);
   // No recording means the bundled voice will read this text. Render it while
@@ -29,6 +31,7 @@ export function Speak({
   }, [url, text, accent, rate]);
   const run = async (e: React.MouseEvent) => {
     e.stopPropagation();
+    onPlay?.();
     setOn(true);
     try {
       await play(url, text, accent, rate);

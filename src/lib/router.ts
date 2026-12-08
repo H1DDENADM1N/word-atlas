@@ -16,7 +16,15 @@ export interface Location {
   word: string | null;
 }
 
-function parse(hash: string): Location {
+function safeDecode(s: string) {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+}
+
+export function parse(hash: string): Location {
   const [path, query = ""] = hash.replace(/^#/, "").split("?");
   const params = new URLSearchParams(query);
   const word = params.get("w");
@@ -29,7 +37,7 @@ function parse(hash: string): Location {
   else if (seg[0] === "me") route = { page: "me" };
   else if (seg[0] === "history") route = { page: "history" };
   else if (seg[0] === "about") route = { page: "about" };
-  else if (seg[0] === "w" && seg[1]) return { route: { page: "atlas" }, word: decodeURIComponent(seg[1]) };
+  else if (seg[0] === "w" && seg[1]) return { route: { page: "atlas" }, word: safeDecode(seg[1]) };
   return { route, word };
 }
 
@@ -47,15 +55,16 @@ export function href(route: Route, word?: string | null) {
   return `#/${route.page === "today" ? "" : route.page}${q ? `?${q}` : ""}`;
 }
 
-let loc = parse(location.hash);
+let loc: Location = typeof location !== "undefined" ? parse(location.hash) : { route: { page: "today" }, word: null };
 /** In-app entries pushed on top of the entry page; drives the hardware back key. */
 let depth = 0;
 const subs = new Set<() => void>();
 
-const same = (a: Location, b: Location) =>
-  a.word === b.word && href(a.route) === href(b.route);
+/** Number of in-app history entries behind the current one. */
+export const historyDepth = () => depth;
 
-function apply(next: Location) {
+function syncLocation(next: Location) {
+  if (next.word === loc.word && href(next.route, next.word) === href(loc.route, loc.word)) return;
   const pageChange = next.route.page !== loc.route.page;
   const update = () => {
     loc = next;
@@ -67,20 +76,13 @@ function apply(next: Location) {
   else update();
 }
 
-window.addEventListener("hashchange", () => {
-  const next = parse(location.hash);
-  if (same(next, loc)) return;
-  apply(next);
-});
-window.addEventListener("popstate", () => {
-  const next = parse(location.hash);
-  if (same(next, loc)) return;
-  depth = Math.max(0, depth - 1);
-  apply(next);
-});
-
-/** Number of in-app history entries behind the current one. */
-export const historyDepth = () => depth;
+if (typeof window !== "undefined") {
+  window.addEventListener("hashchange", () => syncLocation(parse(location.hash)));
+  window.addEventListener("popstate", () => {
+    depth = Math.max(0, depth - 1);
+    syncLocation(parse(location.hash));
+  });
+}
 
 export const useLocation = () =>
   useSyncExternalStore(
@@ -98,7 +100,7 @@ export function go(route: Route, word?: string | null, replace = false) {
     history.pushState(null, "", h);
     depth++;
   }
-  apply(parse(h));
+  syncLocation(parse(h));
 }
 
 export const openWord = (id: string) => go(loc.route, id);

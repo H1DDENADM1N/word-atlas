@@ -9,6 +9,9 @@ import { toast } from "./Toast";
 const SERIF = '"Fraunces Variable", "Songti SC", "Noto Serif SC", Georgia, serif';
 const SANS = '-apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
 
+/** Distinct words studied this session. The card shows at most 9 thumbnails but reports them all. */
+export const sessionWordCount = (s: ActiveSession) => new Set(s.steps.map((x) => x.id)).size;
+
 /** A 4:5 "today I learned" card: a mosaic of the session's illustrations plus first-try accuracy. */
 export async function shareSession(atlas: Atlas, s: ActiveSession) {
   try {

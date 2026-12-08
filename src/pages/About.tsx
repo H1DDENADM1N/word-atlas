@@ -198,7 +198,7 @@ export function About() {
         <section className="panel">
           <h3 className="eyebrow">内容从哪里来</h3>
           <p className="muted">
-            释义、例句、搭配和提示由大语言模型按统一词典规范撰写；插画由图像模型按统一画风逐词绘制；例句朗读与大部分单词发音由 ElevenLabs 合成（英音 Alice / 美音 Sarah），76 个同形异音词的两个读音则是 Commons 上的真人录音。内容经过结构与一致性自动校验，但没有逐条人工审校，可能有错。这一版没有改动任何一条释义或例句：新增的真题例句、词源图景、同根词与补充的近义词都在下面单独说明来源。看到问题请提到本仓库，能一并回馈上游。
+            释义、例句、搭配和提示由大语言模型按统一词典规范撰写；插画由图像模型按统一画风逐词绘制；例句朗读与大部分单词发音由 ElevenLabs 合成（已有音频为英音 Alice / 美音 Sarah；2026 年起新增与更新音频改用 Alicia / Talia），76 个同形异音词的两个读音则是 Commons 上的真人录音。内容经过结构与一致性自动校验，但没有逐条人工审校，可能有错。这一版没有改动任何一条释义或例句：新增的真题例句、词源图景、同根词与补充的近义词都在下面单独说明来源。看到问题请提到本仓库，能一并回馈上游。
           </p>
           <p className="muted">
             公开发布的构建里，单词发音有两种来源。<b>7,222 个词</b>的读音来自上游 Word Atlas 的原版 ElevenLabs 录音（英音 Alice / 美音 Sarah），随上游以 CC BY 4.0 提供；<b>76 个同形异音词的两个读音</b>（152 个文件）取自 Wikimedia Commons 的 Wiktionary 与 Lingua Libre，授权分别是 CC BY-SA 3.0（70）、CC BY-SA 4.0（59）、公有领域（16）、CC0（6）、CC BY 4.0（1），逐条作者与授权见仓库 <code>docs/audio-credits.md</code>；这部分<b>不在 CC BY 4.0 之内</b>，其中 CC BY-SA 的文件再分发时须保留同样的授权。另有 29 个同形异音词在 Commons 上找不到第二个读音，第二读音由本仓库用 ElevenLabs 合成，卡片上标「合成」。公开发布包不包含《牛津高阶》数据包（OALDPEX）的真人录音。如果你自己构建私用版，可以运行 <code>scripts/atlas/import_audio.py</code> 把 OALDPEX 导入 <code>private/audio/oaldpex</code>；那批录音版权归牛津大学出版社，只能自用，不得公开分发。

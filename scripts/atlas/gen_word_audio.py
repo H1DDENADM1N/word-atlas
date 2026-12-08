@@ -2,6 +2,7 @@
 
 Usage:
     python3 scripts/atlas/gen_word_audio.py [--workers 6] [--floor 30000]
+                                            [--voice-uk ID] [--voice-us ID]
     python3 scripts/atlas/gen_word_audio.py --pron [--force]
 
 The first form voices the forge headwords into `.local/forge/audio/`.
@@ -12,11 +13,13 @@ A word on its own does not say which reading is wanted — `tear` is either /te�
 or /tɪə/ and the model picks one. `--pron` therefore sends a pronunciation
 dictionary with an IPA rule per word, one dictionary per accent and reading.
 
+Voice overrides can also be set via ELEVENLABS_VOICE_UK / ELEVENLABS_VOICE_US.
 Stops when remaining character credits drop below --floor.
 """
 import argparse
 import concurrent.futures as cf
 import json
+import os
 import threading
 import time
 import pathlib
@@ -25,7 +28,14 @@ import urllib.request
 from ipa2arp import to_arpabet, to_arpabet_word
 from common import FORGE, ROOT, load_env, with_retry
 
-VOICES = {"uk": "Xb7hH8MSUJpSbSDYk0k2", "us": "EXAVITQu4vr4xnSDxMaL"}  # Alice, Sarah
+DEFAULT_VOICES = {
+    "uk": "BFd5oBc2DDna33pSi4Gf",  # Alicia (official replacement for retiring Alice Xb7hH8MSUJpSbSDYk0k2)
+    "us": "OZ0L6eISlOejga3XjDFt",  # Talia (official replacement for retiring Sarah EXAVITQu4vr4xnSDxMaL)
+}
+VOICES = {
+    "uk": os.environ.get("ELEVENLABS_VOICE_UK") or DEFAULT_VOICES["uk"],
+    "us": os.environ.get("ELEVENLABS_VOICE_US") or DEFAULT_VOICES["us"],
+}
 MODEL = "eleven_v4_turbo"
 PHONEME_MODEL = "eleven_turbo_v2"
 
@@ -43,10 +53,22 @@ def api(key, method, path, body=None):
         return json.loads(r.read() or b"{}")
 
 
+def resolve_voices(voice_uk=None, voice_us=None):
+    return {
+        "uk": voice_uk or os.environ.get("ELEVENLABS_VOICE_UK") or DEFAULT_VOICES["uk"],
+        "us": voice_us or os.environ.get("ELEVENLABS_VOICE_US") or DEFAULT_VOICES["us"],
+    }
+
+
 def credits_left(key):
     req = urllib.request.Request("https://api.elevenlabs.io/v1/user/subscription", headers={"xi-api-key": key})
-    d = json.loads(urllib.request.urlopen(req, timeout=30).read())
-    return d["character_limit"] - d["character_count"]
+
+    def call():
+        with urllib.request.urlopen(req, timeout=30) as r:
+            d = json.loads(r.read())
+        return d["character_limit"] - d["character_count"]
+
+    return with_retry(call, tries=3, base=2)
 
 
 def synth(key, voice, text, out, locator=None, prev=None, model=MODEL):
@@ -209,7 +231,10 @@ def main():
     ap.add_argument("--floor", type=int, default=30000)
     ap.add_argument("--pron", action="store_true", help="voice the two readings in pron.json")
     ap.add_argument("--force", action="store_true", help="with --pron: redo recordings that already exist")
+    ap.add_argument("--voice-uk", default=None, help="Override UK ElevenLabs voice ID (or set ELEVENLABS_VOICE_UK)")
+    ap.add_argument("--voice-us", default=None, help="Override US ElevenLabs voice ID (or set ELEVENLABS_VOICE_US)")
     a = ap.parse_args()
+    voices = resolve_voices(a.voice_uk, a.voice_us)
     key = load_env()["ELEVENLABS_API_KEY"]
     if a.pron:
         raise SystemExit(pron_main(key, a.workers, a.force))
@@ -220,9 +245,13 @@ def main():
             out = FORGE / "audio" / acc / f"{g['hid']}.mp3"
             if not out.exists():
                 jobs.append((acc, g["word"], out))
-    for acc in VOICES:
+    for acc in voices:
         (FORGE / "audio" / acc).mkdir(parents=True, exist_ok=True)
-    print(f"jobs={len(jobs)} credits={credits_left(key)}", flush=True)
+    try:
+        initial_credits = credits_left(key)
+    except Exception as e:
+        initial_credits = f"unknown ({str(e)[:120]})"
+    print(f"jobs={len(jobs)} credits={initial_credits} voices={voices}", flush=True)
     stop = threading.Event()
     done = [0, 0]
 
@@ -230,7 +259,7 @@ def main():
         if stop.is_set():
             return
         acc, word, out = job
-        synth(key, VOICES[acc], word + ".", out)
+        synth(key, voices[acc], word + ".", out)
 
     with cf.ThreadPoolExecutor(a.workers) as ex:
         futs = []
@@ -244,7 +273,11 @@ def main():
                 done[1] += 1
                 print("FAIL", str(e)[:160], flush=True)
             if sum(done) % 200 == 0:
-                left = credits_left(key)
+                try:
+                    left = credits_left(key)
+                except Exception as e:
+                    print(f"{time.strftime('%H:%M:%S')} done={done[0]} fail={done[1]} credits=check-failed ({str(e)[:120]})", flush=True)
+                    continue
                 print(f"{time.strftime('%H:%M:%S')} done={done[0]} fail={done[1]} credits={left}", flush=True)
                 if left < a.floor:
                     print("credit floor reached; stopping", flush=True)

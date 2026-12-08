@@ -346,9 +346,10 @@ function SpellPrompt({ entry, refw, hints }: { entry: Entry; refw: WordRef; hint
   );
 }
 
-function SpellInput({ entry, pending, hints, onHint, onSubmit }: { entry: Entry; pending?: { correct: boolean; value: string }; hints: number; onHint: () => void; onSubmit: (v: string) => void }) {
+function SpellInput({ entry, pending, hints, inputRef, onHint, onSubmit }: { entry: Entry; pending?: { correct: boolean; value: string }; hints: number; inputRef?: React.RefObject<HTMLInputElement | null>; onHint: () => void; onSubmit: (v: string) => void }) {
   const [value, setValue] = useState("");
-  const input = useRef<HTMLInputElement>(null);
+  const fallbackRef = useRef<HTMLInputElement>(null);
+  const input = inputRef ?? fallbackRef;
   const target = entry.w;
   const prefix = target.slice(0, hints);
   useEffect(() => {
@@ -357,6 +358,7 @@ function SpellInput({ entry, pending, hints, onHint, onSubmit }: { entry: Entry;
     revealField(input.current);
   }, [hints]); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = pending ? pending.value : value;
+  const shownChars = Array.from(shown);
   return (
     <form
       className="spell"
@@ -367,10 +369,10 @@ function SpellInput({ entry, pending, hints, onHint, onSubmit }: { entry: Entry;
     >
       <div className="slots" aria-hidden="true" onClick={() => input.current?.focus()}>
         {Array.from(target).map((ch, i) => {
-          const typed = shown[i];
+          const typed = shownChars[i];
           const ok = typed !== undefined && typed.toLowerCase() === ch.toLowerCase();
           return (
-            <span key={i} className={`slot ${ch === " " ? "slot-space" : ""} ${typed !== undefined ? (pending ? (ok ? "is-ok" : "is-bad") : "is-filled") : ""} ${!pending && i === shown.length ? "is-caret" : ""}`}>
+            <span key={i} className={`slot ${ch === " " ? "slot-space" : ""} ${typed !== undefined ? (pending ? (ok ? "is-ok" : "is-bad") : "is-filled") : ""} ${!pending && i === shownChars.length ? "is-caret" : ""}`}>
               {pending && !pending.correct ? ch : typed ?? ""}
             </span>
           );

@@ -230,3 +230,29 @@ test("follows a track that has been renamed instead of forgetting the choice", (
     "crickets-night",
   );
 });
+
+const step = { id: "w1", kind: "meaning", options: ["w1", "w2", "w3", "w4"] };
+const session = { id: "s1", started: 1, steps: [step], index: 0, graded: {}, newIds: ["w1"], reviewIds: [] };
+
+test("keeps a well-formed session", () => {
+  const p = sanitizeProgress({ version: 2, session }, "x");
+  assert.equal(p.session?.id, "s1");
+  assert.equal(p.session?.steps.length, 1);
+});
+
+test("repairs a session missing newIds/reviewIds/started instead of dropping the quiz", () => {
+  for (const key of ["newIds", "reviewIds", "started"] as const) {
+    const { [key]: _drop, ...partial } = session;
+    const p = sanitizeProgress({ version: 2, cards: { ok: card }, session: partial }, "word-atlas-open");
+    assert.equal(p.session?.id, "s1", `session with missing ${key} is still usable`);
+    assert.ok(Array.isArray(p.session?.newIds) && Array.isArray(p.session?.reviewIds));
+    assert.equal(typeof p.session?.started, "number");
+    assert.deepEqual(Object.keys(p.cards), ["ok"], "the rest of progress is kept");
+  }
+});
+
+test("drops a session whose steps are all malformed", () => {
+  const p = sanitizeProgress({ version: 2, cards: { ok: card }, session: { ...session, steps: [{ id: 1 }] } }, "word-atlas-open");
+  assert.equal(p.session, null);
+  assert.deepEqual(Object.keys(p.cards), ["ok"], "the rest of progress is kept");
+});

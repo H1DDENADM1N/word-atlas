@@ -1,7 +1,7 @@
 import { Grid3x3, List, Search, Sparkles, X } from "lucide-react";
 import { Galaxy, todayStarIds, useGalaxyLayout } from "../galaxy/Galaxy";
 import { topicProgress } from "../galaxy/constellation";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAtlas } from "../atlas/context";
 import type { WordRef } from "../atlas/types";
 import { morphFrom } from "../lib/motion";
@@ -80,6 +80,7 @@ export function AtlasPage({
   const todayIds = useMemo(() => todayStarIds(cards), [cards]);
   const bookmarks = useStore((s) => s.progress.bookmarks);
   const [q, setQ] = useState(route.q ?? "");
+  const deferredQ = useDeferredValue(q);
   const [status, setStatus] = useState<Status>("all");
   const [view, setViewState] = useState<View>(() => initialView(route));
   // Follow the URL when a link switches views while this page is already open.
@@ -130,7 +131,7 @@ export function AtlasPage({
     const saved = new Set(bookmarks);
     const ti = topic ? atlas.topics.findIndex((t) => t[0] === topic) : -1;
     const li = level ? atlas.cefr.indexOf(level) : -1;
-    const base = q.trim() ? searchAtlas(atlas, q, 5000) : atlas.words;
+    const base = deferredQ.trim() ? searchAtlas(atlas, deferredQ, 5000) : atlas.words;
     return base.filter((w) => {
       if (ti >= 0 && w.topic !== ti) return false;
       if (li >= 0 && w.cefr !== li) return false;
@@ -141,7 +142,7 @@ export function AtlasPage({
       if (status === "saved") return saved.has(w.id);
       return true;
     });
-  }, [atlas, q, topic, level, status, cards, bookmarks]);
+  }, [atlas, deferredQ, topic, level, status, cards, bookmarks]);
 
   const setFilter = (patch: Partial<Extract<Route, { page: "atlas" }>>) =>
     go({ page: "atlas", topic, level, view: route.view, ...patch }, null, true);

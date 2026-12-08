@@ -1,6 +1,7 @@
-import { ChevronRight, Clock3, Download, Globe, Minus, Plus, RotateCcw, Upload } from "lucide-react";
+import { ChevronRight, Clock3, Download, FileSpreadsheet, Globe, Minus, Plus, RotateCcw, Upload } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAtlas } from "../atlas/context";
+import { exportAnkiCsv } from "../store/anki";
 import { isMastered } from "../store/srs";
 import { buildPalette } from "../lib/m3";
 import { saveBlob } from "../lib/native";
@@ -99,6 +100,17 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
     const blob = new Blob([exportWebBackup()], { type: "application/json" });
     const where = await saveBlob(blob, `word-atlas-web-backup-${dayKey()}.json`);
     toast(where === "shell" ? "网页版备份已保存到下载目录" : "网页版备份已下载", "ok");
+  };
+  const downloadAnki = () => {
+    const { csv, count } = exportAnkiCsv(atlas, progress);
+    if (!count) return toast("还没有已学或收藏的词，先去学几个吧。", "warn");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `word-atlas-anki-${dayKey()}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    toast(`已导出 ${count} 个词（Anki CSV）`, "ok");
   };
   const restore = async (f: File) => {
     if (f.size > 30 * 1024 * 1024) return toast("文件超过 30 MiB，无法导入。请选择词光导出的备份文件。", "warn");
@@ -452,6 +464,9 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
           <div className="data-actions">
             <button className="btn btn-ghost" onClick={download}>
               <Download size={18} /> 导出备份
+            </button>
+            <button className="btn btn-ghost" onClick={downloadAnki}>
+              <FileSpreadsheet size={18} /> 导出 Anki CSV
             </button>
             <button className="btn btn-ghost" onClick={() => file.current?.click()}>
               <Upload size={18} /> 导入备份

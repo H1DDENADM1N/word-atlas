@@ -54,6 +54,16 @@ function quizKind(ref: WordRef, p: Progress, s: Settings, salt: number): QuizKin
   return roll < 50 ? "listen" : hasImg ? "picture" : "meaning";
 }
 
+/** Distinct meaning segments of a zh gloss (senses and sub-meanings), with pos tags stripped. */
+function senses(zh: string): Set<string> {
+  return new Set(
+    zh
+      .split(/[｜|；;，,]/)
+      .map((x) => normalize(x.trim().replace(/^[a-z.]+\s*/, "")))
+      .filter(Boolean),
+  );
+}
+
 /** The text a choice shows: the meaning for a meaning quiz, the word otherwise. */
 const optionLabel = (w: WordRef, kind: QuizKind) => (kind === "meaning" ? w.zh : w.word).trim().replace(/\s+/g, " ").toLowerCase();
 
@@ -65,7 +75,7 @@ export function distractors(atlas: Atlas, ref: WordRef, kind: QuizKind, seed: nu
   const target = normalize(ref.word);
   const answerLabel = optionLabel(ref, kind);
   const answerIpa = kind === "listen" ? ipaKey(ref.ipa) : "";
-  const zhCore = ref.zh.replace(/^[a-z.]+\s*/, "").split(/[；;，,]/)[0];
+  const refSenses = senses(ref.zh);
   const scored: [number, WordRef][] = [];
   const scanned = new Set<string>();
 
@@ -75,7 +85,8 @@ export function distractors(atlas: Atlas, ref: WordRef, kind: QuizKind, seed: nu
     if (w.id === ref.id || normalize(w.word) === target) return;
     if (optionLabel(w, kind) === answerLabel) return;
     if (answerIpa && ipaKey(w.ipa) === answerIpa) return;
-    if (zhCore && w.zh.includes(zhCore)) return;
+    // Sharing any sense — not just the first — would make it a second answer.
+    if ([...senses(w.zh)].some((x) => refSenses.has(x))) return;
     let score = hashSeed(w.id + seed) % 100;
     // Keep the old neighbourhood preference, but never let a small window
     // leave the quiz with fewer than three choices.
@@ -97,6 +108,9 @@ export function distractors(atlas: Atlas, ref: WordRef, kind: QuizKind, seed: nu
     scored.sort((a, b) => b[0] - a[0]);
     const labels = new Set<string>([answerLabel]);
     const sounds = new Set<string>(answerIpa ? [answerIpa] : []);
+    // In a meaning quiz a gloss that overlaps the answer or an earlier pick
+    // would read as a second right answer.
+    const meanings = new Set<string>(kind === "meaning" ? [...refSenses] : []);
     const picks: string[] = [];
     for (const [, w] of scored) {
       const label = optionLabel(w, kind);
@@ -106,7 +120,10 @@ export function distractors(atlas: Atlas, ref: WordRef, kind: QuizKind, seed: nu
         if (sounds.has(sound)) continue;
         sounds.add(sound);
       }
+      const own = kind === "meaning" ? senses(w.zh) : null;
+      if (own && [...own].some((x) => meanings.has(x))) continue;
       labels.add(label);
+      own?.forEach((x) => meanings.add(x));
       picks.push(w.id);
       if (picks.length === 3) break;
     }
