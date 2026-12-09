@@ -154,7 +154,7 @@ export function Heatmap({ days }: { days: Record<string, DayStat> }) {
 
       <div className="hm-scroll">
         <div className="hm-board">
-          <div className="hm-months" style={{ gridTemplateColumns: `repeat(${model.cols}, minmax(14px, 1fr))` }} aria-hidden="true">
+          <div className="hm-months" style={{ gridTemplateColumns: `repeat(${model.cols}, minmax(0, 1fr))` }} aria-hidden="true">
             {model.monthLabels.map((m, idx) => (
               <span key={idx}>{m}</span>
             ))}

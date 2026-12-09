@@ -336,6 +336,27 @@ async function main() {
         atlasMetrics.scrollWidth <= atlasMetrics.clientWidth + 2,
         `Mobile Atlas overflow: scrollWidth=${atlasMetrics.scrollWidth} > clientWidth=${atlasMetrics.clientWidth} + 2`,
       );
+
+      // The 90-day starlight calendar must fit the panel on one screen: the grid
+      // used to keep a 15 px column floor and had to be panned sideways.
+      await mPage.goto(`${BASE_URL}/#/me`, { waitUntil: "domcontentloaded" });
+      await mPage.locator(".starlight-panel .hm-grid").waitFor({ state: "visible", timeout: 10_000 });
+      const heatmap = await mPage.evaluate(() => {
+        const doc = document.documentElement;
+        const scroll = document.querySelector(".hm-scroll");
+        return {
+          docOverflow: doc.scrollWidth - doc.clientWidth,
+          boardOverflow: scroll ? scroll.scrollWidth - scroll.clientWidth : -1,
+        };
+      });
+      assert.ok(
+        heatmap.docOverflow <= 2,
+        `Mobile Me overflow: scrollWidth exceeds clientWidth by ${heatmap.docOverflow}`,
+      );
+      assert.ok(
+        heatmap.boardOverflow <= 1,
+        `Starlight calendar overflows its panel by ${heatmap.boardOverflow} px; it must fit without horizontal panning`,
+      );
     });
 
     assert.deepEqual(mobileErrors.pageErrors, [], `Mobile uncaught pageerrors: ${mobileErrors.pageErrors.join("; ")}`);
