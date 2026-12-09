@@ -34,13 +34,13 @@
 | 插画 `atlas/img`（512 px WebP） | 203 MB |
 | 缩略图 `atlas/thumb` | 88 MB |
 | 录音 `atlas/audio`（英音 79 / 美音 82 / 例句 633 / 第二读音 2） | 796 MB |
-| 词库 `atlas/entries` + `index.json` | 6.9 MB |
+| 词库 `atlas/entries` + `index.json` | 约 9 MB |
 | 界面音效与配乐 `sfx` | 4.4 MB |
 | 离线语音：ONNX Runtime + JNI（arm64 / x86_64） | 55 MB |
 | 离线语音：Kokoro-82M 音色 + espeak 音素表 | 353 MB |
 | 真题例句 `atlas/ielts.json` + 音节标注 `atlas/syllables.json` | 0.6 MB |
 | 前端 bundle、字体、图标（含霞鹜文楷 97 个 woff2 分片，4.3 MB） | ~5.3 MB |
-| **APK** | **分享版 1.40 GB / 私用版 1.34 GB** |
+| **APK** | **分享版 1.40 GiB / 私用版 1.34 GiB** |
 
 安装需要约 3.5 GB 空闲空间。图片和音频本身已压缩，打进 APK 时按原样存储（不再二次压缩），所以构建很快；`.onnx` 也不压缩，运行时可以直接映射。
 

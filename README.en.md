@@ -18,7 +18,7 @@
 
 [![Code: MIT](https://img.shields.io/badge/Code-MIT-17283B?style=flat-square)](LICENSE)
 [![Dataset: CC BY 4.0 + BY-SA](https://img.shields.io/badge/Dataset-CC_BY_4.0_%2B_BY--SA-AD5038?style=flat-square)](CONTENT_LICENSE.md)
-![APK: 1.4 GB / 1.3 GB](https://img.shields.io/badge/APK-1.4_GB_%2F_1.3_GB-2F5D50?style=flat-square)
+![APK: 1.4 GiB / 1.34 GiB](https://img.shields.io/badge/APK-1.4_GiB_%2F_1.34_GiB-2F5D50?style=flat-square)
 ![Permissions: none](https://img.shields.io/badge/Permissions-none-2F5D50?style=flat-square)
 
 [简体中文](README.md)
@@ -43,12 +43,12 @@ Same content, different runtime. Upstream is about getting the words into your h
 | Fallback speech | Browser `speechSynthesis` / system TTS | Bundled Kokoro-82M (sherpa-onnx), no system TTS needed |
 | Save & share | Browser download link | Saved to "Download / Word Atlas", then the system share sheet |
 | Lookup from other apps | No — only its own search box | Registers `PROCESS_TEXT` (long-press → Translate) and `ACTION_SEND` (share text), so a word from any app lands in the atlas search and in "recently looked up" |
-| Themes | Light / dark / follow system | Adds the aurora and starlight night skies and three English faces |
+| Themes | Light / dark / follow system | Three families — Ink, Night Sky (aurora / starlight) and Material Expressive 2025 with wallpaper-picked accents — plus three English faces, a bundled Chinese WenKai face, and five steps each for interface and text scaling |
 | Word card | One transcription line | Both readings of a heteronym, UK and US side by side; an **etymology note** beneath the transcription and a **same-root words** row at the bottom; tap the headword for syllables; words in examples, translations, collocations, families, same-root words, synonyms and the gloss all open a lookup popover |
 | Exam sentences | None | A **real exam sentences** section under "IELTS context": 1,211 Cambridge IELTS 4 sentences with translations and a source chip |
 | Topic constellations | None (the vocabulary star map only) | The atlas gains a **topic constellation** panel: nineteen topics, one constellation each |
 | Ambience | None | **30** looping recordings, loudness-matched, ducked while a word is read |
-| Size | ~1 GB of assets in the repo | Share **1.39 GB** / private **1.33 GB** |
+| Size | ~1 GB of assets in the repo | Share **1.40 GiB** (about 1.51 GB) / private **1.34 GiB** (about 1.44 GB) |
 | Updating | `git pull` / the site updates itself | Rebuild and reinstall (a new signing key needs an uninstall first — export a backup beforehand) |
 | Toolchain | Node + Vite | Plus JDK 17 and the Android SDK, **no Gradle** |
 
@@ -114,9 +114,11 @@ Full implementation notes, size breakdown and per-issue write-ups: **[docs/andro
 | Features | Today, atlas, word card, vocabulary star map (WebGL2), four drill types, typing practice, lookup history, lookup from other apps (PROCESS_TEXT / share), backup export / restore (including exchange with the web edition), Anki CSV export |
 | Data | Local-first: no account, no server, records stay on this device |
 
-Content provenance is the same too: glosses, examples and collocations were written by a large language model against one shared dictionary spec, illustrations were drawn per word by an image model, and example narration was synthesised with ElevenLabs. Everything passed automated structural and consistency checks but has **not been reviewed word by word by a human**, so mistakes are possible. This is not an official IELTS word list and promises no score.
+The 9 December sync closed the gap to upstream. You can now set a background listen loop from the atlas and drive it from the lock screen, see exactly which letters you got wrong, study new words only, set a daily target from 1 to 100, and turn off spelling quizzes mid-session without waiting for the next round. Words inside examples open a lookup on tap, related words that exist in the atlas link straight to their cards, and searching in the star map shows a short candidate list to fly to. Backups ask before overwriting existing progress. Upstream also corrected ten entries; the word count is unchanged. All 27 conflicts were merged by hand, and the phone-side patches stayed put.
 
-Word pronunciations come from two sources. For the **76 heteronyms** both readings are human recordings from Wikimedia Commons (Wiktionary and Lingua Libre; CC BY-SA 3.0 / 4.0, CC0 or public domain — per-file licence and credit in [docs/audio-credits.md](docs/audio-credits.md)); the other **7,222 words** use upstream's original ElevenLabs takes (Alice for UK, Sarah for US, CC BY 4.0). For **29** heteronyms no second reading exists on Commons, so the second reading is still synthesised and the card marks it as such — the human second readings for those words exist only in the private build.
+Content provenance is the same too: glosses, examples and collocations were written by a large language model against one shared dictionary spec, illustrations were drawn per word by an image model, and example narration was synthesised with ElevenLabs. The clips already in the dataset use Alice (UK) and Sarah (US); upstream has moved its generation scripts to Alicia (UK) and Talia (US), so newly generated or re-recorded audio will use the newer voices. Everything passed automated structural and consistency checks but has **not been reviewed word by word by a human**, so mistakes are possible. This is not an official IELTS word list and promises no score.
+
+Word pronunciations come from two sources. For the **76 heteronyms** both readings are human recordings from Wikimedia Commons (Wiktionary and Lingua Libre; CC BY-SA 3.0 / 4.0, CC0 or public domain — per-file licence and credit in [docs/audio-credits.md](docs/audio-credits.md)); the other **7,222 words** use upstream's original ElevenLabs takes (existing files: Alice for UK, Sarah for US, CC BY 4.0; upstream's generation pipeline now defaults to Alicia / Talia). For **29** heteronyms no second reading exists on Commons, so the second reading is still synthesised and the card marks it as such — the human second readings for those words exist only in the private build.
 
 The public release contains no OALDPEX recordings. `scripts/atlas/import_audio.py` still works for a private build, swapping `uk/` and `us/` for OALDPEX audio (including 418 second readings across those 105 words), but those recordings are copyright Oxford University Press and are for self-built personal use only, never for redistribution (see [CONTENT_LICENSE.md](CONTENT_LICENSE.md)).
 
@@ -158,7 +160,7 @@ Current **v1.2.0** (versionCode 18). Per-release changes and checksums are in [R
 
 | Version | In one line |
 | :--- | :--- |
-| **v1.2.0** | **Upstream synced to 2026-12, plus Anki export**: studied and bookmarked words leave as a 7-column CSV (Word / IPA / Meaning / CEFR / Topic / Status / Tags) in UTF-8 with a BOM, so Anki and Excel both open it as is. What upstream brought this round: quiz answers are no longer pinned to one position and distractors no longer share a gloss with the answer; practice draws from the whole pool instead of the first 60 words; a failed progress save is retried, a restored backup is checked against its inner version, and an unsafe export directory is refused; the share card counts every word studied in the session; spelling input stays inside the visible slots and focus returns after a pronunciation; the dictation "listen again" button is clickable; topic filters wrap so all 19 topics are reachable; the star map stops exhausting WebGL2 contexts when you leave and re-enter it; the Latin face ships only the glyphs in use. Every phone-side patch survived, all 36 conflicts were merged by hand, and the dataset is still this fork's 17-column build |
+| **v1.2.0** | **Upstream synced to 2026-12, plus Anki export**: studied and bookmarked words leave as a 7-column CSV (Word / IPA / Meaning / CEFR / Topic / Status / Tags) in UTF-8 with a BOM, so Anki and Excel both open it as is. What upstream brought this round: quiz answers are no longer pinned to one position and distractors no longer share a gloss with the answer; practice draws from the whole pool instead of the first 60 words; a failed progress save is retried, a restored backup is checked against its inner version, and an unsafe export directory is refused; the share card counts every word studied in the session; spelling input stays inside the visible slots and focus returns after a pronunciation; the dictation "listen again" button is clickable; topic filters wrap so all 19 topics are reachable; the star map stops exhausting WebGL2 contexts when you leave and re-enter it; the Latin face ships only the glyphs in use. Every phone-side patch survived, all 36 conflicts were merged by hand, and the dataset is still this fork's 17-column build. A second sync on 9 December followed upstream to `8da3551f` (merge `d25c8aad`): another 27 conflicts were merged by hand, bringing in the background listen loop, per-character spelling feedback, new-only and custom pacing, tap-to-look-up inside examples, star-map search candidates and ten corrected entries. The version number did not change |
 | **v1.1.3** | **Etymology reaches 97.8%**: the etymology dictionary moves to COCA's 40,000 headwords (39,875 records, up from 19,996), so 6,754 cards become **7,139**, with British spellings and irregular plurals mapped onto the dictionary's own headword (`colour → color`, `children → child`). Same-root rows go from 6,668 cards / 30,238 links to 7,046 / 32,017, and the synonym notes add 706 words. The parser is rewritten for the edition's table markup, and the import also strips 124 leftover generator instructions (`严格按照“…”这样的句式…`) and completes 10 summaries that used to stop mid-sentence (`very`, `danger`, `eager`). No meaning, example, illustration or recording changed |
 | **v1.1.2** | **Seven real-device polish fixes**: the compass mark and the search field now share one centre line (a line-box descender had lifted the mark by 3 px); the −/+ speed steppers are geometric icons aligned with the slider; phone word-card art is square again instead of losing 12.5% off the top and bottom; the full atlas sky marks today's new words in gold just like the mini sky on Today; A1…C2 split the available width evenly at 320 px and 110% interface scale, so C2 is never clipped; "Clear study records" is always warning red (dark Material Expressive used to render it as near-white pink); and the aurora skin gets its `blur(6px)` back behind a word card, with the ribbon animation frozen while the card is open so Android WebView never samples a moving layer. No word, illustration or recording changed |
 | **v1.1.1** | **The progress widget refreshes on every hour boundary**: the page publishes 25 hourly projections of the four figures (FSRS stays in the web layer; native only looks up the row for the current hour), and `WidgetKeepAlive` pulls a fresh snapshot on the hour and re-renders all three cards — the numbers keep pace with cards coming due even when the app is closed. Still zero permissions, no notification, no exact alarm, no foreground service. **Each kind of example gets its own reading speed**: daily, IELTS-context and exam sentences each run 0.1×–3.0× in 0.1 steps (default 1.0×), examples only, and — like the theme — the speeds never travel with a backup. **The header is now the search field**: the wordmark is gone on phones, and on Today / Atlas / Me a pull at the very top opens the palette; a word card is closed by pulling it down (the round X is gone). **Today's level and topic entries open the atlas as a list** with the matching chip slid into view. **Typing accepts either British or American spelling** (61 groups, sentences included), and skipped or revealed items no longer score as correct |
@@ -226,6 +228,7 @@ For the web edition alone (exactly like upstream):
 npm run dev          # http://localhost:5188
 npm test             # unit tests
 npm run check:quiz   # audit every entry's quiz: blanks and four options
+npm run test:e2e     # Playwright smoke tests (browser install required)
 npm run build        # build into dist/
 ```
 
@@ -236,14 +239,14 @@ npm run build        # build into dist/
 | Illustrations `atlas/img` (512 px WebP) | 203 MB |
 | Thumbnails `atlas/thumb` | 88 MB |
 | Recordings (UK 79 / US 82 / examples 633) | 796 MB |
-| Word data `atlas/entries` + `index.json` | 8.3 MB |
+| Word data `atlas/entries` + `index.json` | ~9 MB |
 | Exam sentences `atlas/ielts.json` + syllables `atlas/syllables.json` | 0.6 MB |
 | UI cues (17) | 0.3 MB |
 | Ambience (30 loops) | 56 MB |
 | Offline speech: ONNX Runtime + JNI (arm64 / x86_64) | 55 MB |
 | Offline speech: Kokoro-82M voices + espeak phoneme table | 353 MB |
-| Front-end bundle, fonts, icons | ~1 MB |
-| **APK** | **share 1.39 GB / private 1.33 GB** |
+| Front-end bundle, fonts, icons (including the 97 WenKai woff2 shards, 4.3 MB) | ~5.3 MB |
+| **APK** | **share 1.40 GiB / private 1.34 GiB** |
 
 > The table describes the share build. The private build swaps the word audio for OALDPEX (UK 49 / US 48), which makes the package about 63 MB smaller.
 
@@ -252,7 +255,7 @@ To slim it down: keep only `thumb/` (saves 203 MB), re-encode the audio at a low
 ## Known limits
 
 - **Cold start is a little slow**: the first launch reads and parses the inlined data out of the APK.
-- **Size is the price**: share 1.39 GB, private 1.33 GB — the direct result of putting every asset inside the APK.
+- **Size is the price**: share 1.40 GiB, private 1.34 GiB — the direct result of putting every asset inside the APK.
 - **Bundled speech latency**: the model takes about 0.9 s to load, and a 7.8 s IELTS sentence takes about 3.6 s to synthesise. Rendering starts as soon as the button appears, so a normal tap is instant — tapping the moment the page opens still waits.
 - **Recordings first**: the 29,402 recordings take priority; TTS only fills exam sentences that have none.
 - **Exam sentences cover 30%**: the source dictionary only holds four Cambridge IELTS 4 papers, so 2,216 of 7,298 entries have one; A1 everyday words never appear in academic texts anyway.
@@ -304,7 +307,7 @@ b2_environment = [w for w in words if w["cefr"] == "B2" and w["topic"] == "envir
 
 > The exam sentences and syllable marks were imported from the third-party *IELTS Exam Sentence Dictionary* and from *Oxford Advanced Learner's Dictionary* data respectively, and are **not** covered by the CC BY 4.0 line above; the source files are not in the repository (`.gitignore` excludes them) and only the imported indexes ship in the APK. Most word audio in the public build is upstream's original (CC BY 4.0), but the 152 files for the 76 heteronyms come from Wikimedia Commons and are distributed under their own CC BY-SA / CC0 / public-domain terms, so they are **not** CC BY 4.0 either; the same applies to OALDPEX audio in a private build. Full details in [CONTENT_LICENSE.md](CONTENT_LICENSE.md).
 
-The original app and dataset were made and open-sourced by [@designfuchen](https://github.com/designfuchen), see [designfuchen/word-atlas](https://github.com/designfuchen/word-atlas) (except the Commons recordings for the 76 heteronyms, credited in [docs/audio-credits.md](docs/audio-credits.md)). This repository is derived from its `main` (`99c00767`) and only adds the offline Android shell, resynced to upstream `main` at `d28dfe0b` in 2026-12 (merge `89e7e0f1`); the credit belongs upstream, the bugs belong here.
+The original app and dataset were made and open-sourced by [@designfuchen](https://github.com/designfuchen), see [designfuchen/word-atlas](https://github.com/designfuchen/word-atlas) (except the Commons recordings for the 76 heteronyms, credited in [docs/audio-credits.md](docs/audio-credits.md)). This repository is derived from its `main` (`99c00767`) and only adds the offline Android shell. It resynced to upstream `main` at `d28dfe0b` in 2026-12 (merge `89e7e0f1`), then followed it to `8da3551f` on 9 December (merge `d25c8aad`); the credit belongs upstream, the bugs belong here.
 
 ---
 
