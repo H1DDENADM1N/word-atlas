@@ -153,6 +153,9 @@ function LookupCard({ token, anchor, onClose }: { token: string; anchor: HTMLEle
   const atlas = useAtlas();
   const accent = useStore((s) => s.settings.accent);
   const ref = findWord(atlas, token);
+  // The chip prints the CEFR code, which the atlas keeps as an index so the
+  // 7k rows can stay compact; a miss simply has no level to show.
+  const cefr = ref ? atlas.cefr[ref.cefr] : undefined;
   const card = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const [fallback, setFallback] = useState<FallbackEntry | null>(null);
@@ -247,7 +250,10 @@ function LookupCard({ token, anchor, onClose }: { token: string; anchor: HTMLEle
             <div className="lookup-heading">
               <Illustration src={atlas.img(ref, "thumb")} word={ref.word} topic={ref.topic} className="lookup-thumb" />
               <div>
-                <h2 lang="en">{ref.word}</h2>
+                <div className="lookup-title">
+                  <h2 lang="en">{ref.word}</h2>
+                  {cefr && <span className={`chip chip-level lv-${cefr}`}>{cefr}</span>}
+                </div>
                 {ref.ipa && (
                   <p className="ipa" lang="en">
                     {ref.ipa}

@@ -14,7 +14,6 @@ import { Speak } from "./Speak";
 import { shareWord } from "./share";
 import { toast } from "./Toast";
 import { openWord } from "../lib/router";
-import { InteractiveSentence } from "./WordLookup";
 
 const DEFAULT_TITLE = "词光 Word Atlas · 一词一画，点亮雅思";
 
@@ -387,11 +386,7 @@ export function EntryView({ entry, mode = "detail", eager = true }: { entry: Ent
                   )}
                   <p className="ex-en" lang="en">
                     {mode === "detail" ? (
-                      <InteractiveSentence
-                        text={x.en}
-                        word={entry.w}
-                        entryId={entry.id}
-                      />
+                      <LookupText text={x.en} word={entry.w} />
                     ) : (
                       <Highlight text={x.en} word={entry.w} />
                     )}

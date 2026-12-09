@@ -22,7 +22,6 @@ registerHooks({
 
 const audioMod = await import("./audio");
 const shareMod = await import("../ui/share");
-const lookupMod = await import("../ui/WordLookup");
 
 class FakeAudio implements AudioElementLike {
   src = "";
@@ -322,38 +321,4 @@ test("shareOrDownloadPng falls back to PNG download on non-AbortError and respec
     if (origWin) Object.defineProperty(globalThis, "window", origWin);
     else delete (globalThis as Record<string, unknown>).window;
   }
-});
-
-test("lookupWordInAtlas resolves exact matches, irregulars, and common inflections while excluding self", () => {
-  const mk = (id: string, word: string) => ({
-    id,
-    word,
-    zh: word,
-    ipa: "",
-    cefr: 0,
-    topic: 0,
-    media: 0,
-    order: 0,
-  });
-  const byWord = new Map(
-    ["library", "study", "make", "stop", "watch", "book", "teach", "live"].map(
-      (w, i) => [w, mk(`id-${i}`, w)],
-    ),
-  );
-  const atlas = { byWord };
-
-  assert.equal(lookupMod.lookupWordInAtlas(atlas, "Library")?.word, "library");
-  assert.equal(
-    lookupMod.lookupWordInAtlas(atlas, "libraries")?.word,
-    "library",
-  );
-  assert.equal(lookupMod.lookupWordInAtlas(atlas, "studied")?.word, "study");
-  assert.equal(lookupMod.lookupWordInAtlas(atlas, "making")?.word, "make");
-  assert.equal(lookupMod.lookupWordInAtlas(atlas, "stopped")?.word, "stop");
-  assert.equal(lookupMod.lookupWordInAtlas(atlas, "watches")?.word, "watch");
-  assert.equal(lookupMod.lookupWordInAtlas(atlas, "books")?.word, "book");
-  assert.equal(lookupMod.lookupWordInAtlas(atlas, "lived")?.word, "live");
-  assert.equal(lookupMod.lookupWordInAtlas(atlas, "taught")?.word, "teach");
-  // Self exclusion
-  assert.equal(lookupMod.lookupWordInAtlas(atlas, "library", "id-0"), null);
 });

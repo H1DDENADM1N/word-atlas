@@ -172,7 +172,6 @@ export function Heatmap({ days }: { days: Record<string, DayStat> }) {
                 return <span key={slot.key} className="hm-spacer" aria-hidden="true" />;
               }
               const isActive = activeKey === slot.key;
-              const align = slot.col <= 2 ? "is-left" : slot.col >= model.cols - 3 ? "is-right" : "";
               return (
                 <div key={slot.key} className="hm-cell-wrap">
                   <button
@@ -180,17 +179,14 @@ export function Heatmap({ days }: { days: Record<string, DayStat> }) {
                     className={`hm-cell hm-l${slot.level} ${slot.isToday ? "is-today" : ""} ${isActive ? "is-active" : ""}`}
                     aria-label={slot.label}
                     aria-pressed={isActive}
-                    title={slot.label}
                     onMouseEnter={() => setActiveKey(slot.key)}
                     onFocus={() => setActiveKey(slot.key)}
                     onBlur={() => setActiveKey((cur) => (cur === slot.key ? null : cur))}
-                    onClick={() => setActiveKey((cur) => (cur === slot.key ? null : slot.key))}
+                    // A phone fires hover first and click second, so a toggle
+                    // would open and immediately close the day. Selecting is
+                    // idempotent: one tap shows the day, another just keeps it.
+                    onClick={() => setActiveKey(slot.key)}
                   />
-                  {isActive && (
-                    <span className={`hm-tooltip ${align}`} role="tooltip">
-                      {slot.label}
-                    </span>
-                  )}
                 </div>
               );
             })}
@@ -200,7 +196,7 @@ export function Heatmap({ days }: { days: Record<string, DayStat> }) {
 
       <div className="hm-foot">
         <output className={`hm-readout ${activeCell ? "" : "is-idle"}`} aria-live="polite">
-          {activeCell ? activeCell.label : "悬停或点选格子查看当日详情 · 「长期记住」指记忆稳定度超过 21 天"}
+          {activeCell ? activeCell.label : "点一下格子查看当日详情 · 「长期记住」指记忆稳定度超过 21 天"}
         </output>
         <div className="hm-legend" aria-hidden="true">
           <span>少</span>

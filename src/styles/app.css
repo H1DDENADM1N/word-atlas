@@ -1831,6 +1831,13 @@ html.is-search {
   font-style: normal;
   overflow-wrap: anywhere;
 }
+/* 词和分级标志同一行；标志靠词右侧，词太长时自己换行。 */
+.lookup-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
 .lookup-heading .ipa {
   margin: 2px 0 0;
   font-size: 13px;
