@@ -20,12 +20,15 @@ import {
   type M3Variant,
   type ThemeFamily,
 } from "../lib/theme-model";
-import { dayKey, EX_RATE_STEP, exportBackup, exportWebBackup, FAMILIES as FAMILY_KEYS, MAX_EX_RATE, MIN_EX_RATE, MODES as MODE_KEYS, NIGHT_SKINS, importAnyBackup, resetProgress, store, TEXT_SCALES, UI_SCALES, useStore, type Settings } from "../store/store";
+import { clearKnown, dayKey, EX_RATE_STEP, exportBackup, exportWebBackup, FAMILIES as FAMILY_KEYS, MAX_EX_RATE, MIN_EX_RATE, MODES as MODE_KEYS, NIGHT_SKINS, importAnyBackup, resetProgress, store, TEXT_SCALES, UI_SCALES, useStore, type Settings } from "../store/store";
+import { Heatmap } from "../ui/Heatmap";
+import { OfflinePacks } from "../ui/OfflinePacks";
 import { toast } from "../ui/Toast";
+import "../styles/me-extras.css";
+import { streakOf } from "./Today";
 
 /** Five stops, short words: they sit in one row on a 375px phone. */
 const TEXT_SIZE_LABEL = ["小", "较小", "标准", "大", "特大"];
-import { streakOf } from "./Today";
 
 /** A three-colour preview of each palette: page, surface, accent. */
 type Swatch = [string, string, string];
@@ -195,22 +198,11 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
         </div>
       </section>
 
-      <div className="me-grid">
-        <section className="panel">
-          <h3 className="eyebrow">过去 20 周</h3>
-          <Heatmap days={progress.days} />
-          <div className="heat-legend" aria-hidden="true">
-            <span>少</span>
-            <i className="h0" />
-            <i className="h1" />
-            <i className="h2" />
-            <i className="h3" />
-            <i className="h4" />
-            <span>多</span>
-          </div>
-          <p className="muted">每格代表一天，颜色越深，作答越多。“较熟悉”按复习记录估算，仍需定期复习。</p>
-        </section>
+      <section className="panel starlight-panel">
+        <Heatmap days={progress.days} />
+      </section>
 
+      <div className="me-grid">
         <section className="panel">
           <h3 className="eyebrow">未来 7 天待复习</h3>
           <ol className="forecast">
@@ -508,7 +500,7 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
         </section>
 
         <section className="panel">
-          <h3 className="eyebrow">学习数据</h3>
+          <h3 className="eyebrow">数据与离线</h3>
           <p className="muted">进度保存在当前浏览器，不会自动同步。换设备或清除浏览器数据前，请先导出备份。</p>
           {saveError && <p className="warn-text">进度未能保存。请先导出备份，再检查浏览器存储空间和隐私设置。</p>}
           <div className="data-actions">
@@ -534,6 +526,26 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
               <RotateCcw size={18} /> 清空学习记录
             </button>
           </div>
+          {(progress.known?.length ?? 0) > 0 && (
+            <div className="known-row">
+              <span>
+                手动标熟：<b>{progress.known!.length}</b> 词
+              </span>
+              <button
+                type="button"
+                className="btn btn-ghost known-row-btn"
+                onClick={() => {
+                  const count = progress.known?.length ?? 0;
+                  if (confirm(`确定将这 ${count} 个手动标熟的词全部恢复为待学？`)) {
+                    clearKnown();
+                    toast("已全部恢复为待学", "ok");
+                  }
+                }}
+              >
+                全部恢复待学
+              </button>
+            </div>
+          )}
 
           <h4 className="group-label">与网页版互通</h4>
           <p className="muted">
@@ -548,6 +560,7 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
             </button>
             <input ref={webFile} type="file" accept="application/json,.json" hidden onChange={(e) => e.target.files?.[0] && restore(e.target.files[0]).finally(() => (e.target.value = ""))} />
           </div>
+          <OfflinePacks />
         </section>
       </div>
     </div>
@@ -629,27 +642,6 @@ function RateField({ label, hint, value, set }: { label: string; hint?: string; 
   );
 }
 
-function Heatmap({ days }: { days: Record<string, { r: number }> }) {
-  const weeks = 20;
-  const end = new Date();
-  const start = new Date();
-  start.setDate(end.getDate() - (weeks * 7 - 1) - end.getDay());
-  const cells: { k: string; v: number; future: boolean }[] = [];
-  const d = new Date(start);
-  for (let i = 0; i < (weeks + 1) * 7; i++) {
-    const k = dayKey(d);
-    cells.push({ k, v: days[k]?.r ?? 0, future: d > end });
-    d.setDate(d.getDate() + 1);
-  }
-  const lvl = (v: number) => (v === 0 ? 0 : v < 10 ? 1 : v < 25 ? 2 : v < 50 ? 3 : 4);
-  return (
-    <div className="heatmap" role="img" aria-label="过去 20 周的每日作答记录">
-      {cells.map((c) => (
-        <span key={c.k} className={`h${c.future ? "x" : lvl(c.v)}`} title={`${c.k} · ${c.v} 题`} />
-      ))}
-    </div>
-  );
-}
 
 /** A static three-colour swatch, the same shape the theme chips use. */
 function Chip({ swatch }: { swatch: Swatch }) {

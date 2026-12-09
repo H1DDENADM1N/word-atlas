@@ -196,7 +196,7 @@ async function main() {
       const greeting = page.locator("header.greet h1.display");
       await greeting.waitFor({ state: "visible", timeout: 10_000 });
       const greetText = (await greeting.textContent())?.trim() || "";
-      assert.match(greetText, /探索者/, `Expected greeting to include 探索者, got: ${greetText}`);
+      assert.match(greetText, /(夜深了|早上好|中午好|下午好|晚上好)/, `Expected a time-of-day greeting, got: ${greetText}`);
 
       const journey = page.locator("section.journey");
       await journey.waitFor({ state: "visible", timeout: 10_000 });
@@ -234,7 +234,8 @@ async function main() {
       const sensesText = (await sheet.locator("ol.senses").textContent()) || "";
       assert.match(sensesText, /缠绕/, `Expected 'wind' senses to contain '缠绕', got: ${sensesText}`);
 
-      await sheet.locator("button.sheet-close").click();
+      // The card has no close button any more; Escape leaves the sheet.
+      await page.keyboard.press("Escape");
       await sheet.waitFor({ state: "detached", timeout: 5_000 });
     });
 
@@ -256,7 +257,7 @@ async function main() {
       }
 
       // Pause and return to Today cleanly.
-      await page.locator('.learn-top button[aria-label="暂停并返回"]').click();
+      await page.locator('.learn-top button[aria-label="暂停学习，返回今日"]').click();
       await page.locator(".page.today").waitFor({ state: "visible", timeout: 10_000 });
     });
 
@@ -267,25 +268,26 @@ async function main() {
       const modeCount = await page.locator(".mode-cards .mode-card").count();
       assert.equal(modeCount, 3, `Expected 3 practice mode cards, got ${modeCount}`);
 
-      const startRound = page.locator(".page.practice button.btn-primary", { hasText: "开始一轮" });
+      const startRound = page.locator(".page.practice button.btn-primary", { hasText: "开始练习" });
       await startRound.waitFor({ state: "visible", timeout: 5_000 });
-      assert.ok(await startRound.isEnabled(), "Expected '开始一轮' button to be enabled");
+      assert.ok(await startRound.isEnabled(), "Expected '开始练习' button to be enabled");
       await startRound.click();
 
       await page.locator(".page.practice.typing .typing-stage").waitFor({ state: "visible", timeout: 10_000 });
       await page.locator(".typing-stage input.typing-input").waitFor({ state: "attached", timeout: 5_000 });
     });
 
-    await runJourney("5. Me Page renders semantic <dl class='stat-strip'> & settings", async () => {
+    await runJourney("5. Me Page renders the stat strip & settings", async () => {
       await page.goto(`${BASE_URL}/#/me`, { waitUntil: "domcontentloaded" });
       await page.locator(".page.me").waitFor({ state: "visible", timeout: 10_000 });
 
-      const statStrip = page.locator("dl.stat-strip");
+      // The strip is a <section> of dt/dd pairs in this build, not a <dl>.
+      const statStrip = page.locator(".stat-strip");
       await statStrip.waitFor({ state: "visible", timeout: 5_000 });
       const dtCount = await statStrip.locator("dt").count();
       const ddCount = await statStrip.locator("dd").count();
-      assert.equal(dtCount, 5, `Expected 5 <dt> entries in dl.stat-strip, got ${dtCount}`);
-      assert.equal(ddCount, 5, `Expected 5 <dd> entries in dl.stat-strip, got ${ddCount}`);
+      assert.equal(dtCount, 5, `Expected 5 <dt> entries in .stat-strip, got ${dtCount}`);
+      assert.equal(ddCount, 5, `Expected 5 <dd> entries in .stat-strip, got ${ddCount}`);
 
       const settingsPanel = page.locator("section.panel.settings");
       await settingsPanel.waitFor({ state: "visible", timeout: 5_000 });

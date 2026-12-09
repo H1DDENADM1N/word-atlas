@@ -1,4 +1,4 @@
-import { ArrowRight, Flame, Keyboard, Sparkles } from "lucide-react";
+import { ArrowRight, Flame, Keyboard, RotateCcw, Sparkles } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { prefetch, useAtlas, useEntry } from "../atlas/context";
 import { go, openWord } from "../lib/router";
@@ -13,6 +13,7 @@ import { Illustration } from "../ui/Illustration";
 import { Ring } from "../ui/Ring";
 
 const Galaxy = lazy(() => import("../galaxy/Galaxy").then((m) => ({ default: m.Galaxy })));
+const PlacementModal = lazy(() => import("../ui/PlacementModal").then((m) => ({ default: m.PlacementModal })));
 
 const BRAND = `${import.meta.env.BASE_URL}brand`;
 
@@ -67,6 +68,8 @@ export function Today({ paused = false }: { paused?: boolean }) {
   const total = plan.due.length + plan.fresh.length;
   const goal = settings.dailyNew + Math.min(plan.due.length, 60);
   const doneToday = today?.r ?? 0;
+  const [placementOpen, setPlacementOpen] = useState(false);
+  const mistakeIds = useMemo(() => progress.mistakes.filter((id) => atlas.byId.has(id)), [atlas, progress.mistakes]);
 
   const start = (opts?: { reviewOnly?: boolean; newOnly?: boolean; extra?: number }) => {
     if (!active) {
@@ -79,6 +82,15 @@ export function Today({ paused = false }: { paused?: boolean }) {
       if (!s.steps.length) return;
       store.progress((p) => ({ ...p, session: s }));
     }
+    if (settings.sfx) void cue("start");
+    go({ page: "learn" });
+  };
+
+  const startMistakes = () => {
+    if (active || !mistakeIds.length) return;
+    const s = buildSession(atlas, progress, settings, { ids: mistakeIds.slice(0, 20) });
+    if (!s.steps.length) return;
+    store.progress((p) => ({ ...p, session: s }));
     if (settings.sfx) void cue("start");
     go({ page: "learn" });
   };
@@ -167,6 +179,11 @@ export function Today({ paused = false }: { paused?: boolean }) {
                 </button>
               </>
             )}
+            {!active && mistakeIds.length > 0 && (
+              <button className="btn btn-glass" onClick={startMistakes}>
+                <RotateCcw size={16} /> 复习错词 ({mistakeIds.length})
+              </button>
+            )}
             {!active && total === 0 && !settings.hidePractice && (
               <button className="btn btn-glass" onClick={() => go({ page: "practice" })}>
                 <Keyboard size={18} /> 打字与听写
@@ -216,10 +233,15 @@ export function Today({ paused = false }: { paused?: boolean }) {
           </dl>
         </section>
 
-        <LevelPath />
+        <LevelPath onOpenPlacement={() => setPlacementOpen(true)} />
         <GalaxyPanel learned={learned} total={atlas.count} paused={paused} />
         <Topics />
       </div>
+      {placementOpen && (
+        <Suspense fallback={null}>
+          <PlacementModal open={placementOpen} onClose={() => setPlacementOpen(false)} />
+        </Suspense>
+      )}
     </div>
   );
 }
@@ -283,7 +305,7 @@ function WordOfDay() {
   );
 }
 
-function LevelPath() {
+function LevelPath({ onOpenPlacement }: { onOpenPlacement: () => void }) {
   const atlas = useAtlas();
   const cards = useStore((s) => s.progress.cards);
   const start = useStore((s) => s.settings.startLevel);
@@ -305,9 +327,14 @@ function LevelPath() {
     <section className="panel path-panel">
       <div className="panel-head">
         <h3 className="eyebrow">学习路线 · 入门到熟练</h3>
-        <span className="legend">
-          <i className="lg-seen" /> 已学 <i className="lg-done" /> 较熟悉
-        </span>
+        <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap", justifyContent: "flex-end" }}>
+          <span className="legend">
+            <i className="lg-seen" /> 已学 <i className="lg-done" /> 较熟悉
+          </span>
+          <button type="button" className="link" onClick={onOpenPlacement}>
+            <Sparkles size={14} /> 2 分钟测词汇量
+          </button>
+        </div>
       </div>
       <ol className="route">
         {levels.map((l, i) => {

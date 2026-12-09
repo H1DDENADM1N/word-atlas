@@ -75,6 +75,7 @@ export function AmbienceController() {
   const ambience = useStore((s) => s.settings.ambience);
   const volume = useStore((s) => s.settings.ambienceVolume);
   const [armed, setArmed] = useState(false);
+  const started = useRef(false);
   useEffect(() => {
     // The APK disables setMediaPlaybackRequiresUserGesture, so the ambience can
     // come back by itself after a cold start — no tap needed. Browsers still
@@ -96,7 +97,14 @@ export function AmbienceController() {
     };
   }, []);
   useEffect(() => {
-    if (armed) void setAmbience(ambience === "off" ? null : ambience, volume);
+    if (!armed) return;
+    if (ambience !== "off") {
+      started.current = true;
+      void setAmbience(ambience, volume);
+    } else if (started.current) {
+      started.current = false;
+      void setAmbience(null, volume);
+    }
   }, [armed, ambience, volume]);
 
   // Leaving the app fades the loop out and stops it; coming back rebuilds it

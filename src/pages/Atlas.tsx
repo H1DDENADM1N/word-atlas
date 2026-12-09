@@ -3,6 +3,7 @@ import {
   Grid3x3,
   Headphones,
   List,
+  RotateCcw,
   Search,
   Sparkles,
   X,
@@ -23,21 +24,24 @@ import { morphFrom } from "../lib/motion";
 import { go, openWord, type Route } from "../lib/router";
 import { pushRecent } from "../lib/recent";
 import { isMastered } from "../store/srs";
-import { useStore } from "../store/store";
+import { store, useStore } from "../store/store";
 import { startListen, toggleListen, useListen } from "../store/listen";
 import { Illustration } from "../ui/Illustration";
 import { isChinese, matchSense, searchAtlas } from "../lib/search";
+import { cue } from "../lib/sound";
+import { buildSession } from "../store/session";
 import { Speak } from "../ui/Speak";
 import { TopicConstellations } from "../ui/TopicConstellations";
 import "../styles/lookup.css";
 
-type Status = "all" | "new" | "learning" | "mastered" | "saved";
+type Status = "all" | "new" | "learning" | "mastered" | "saved" | "mistakes";
 const STATUS: [Status, string][] = [
   ["all", "全部"],
   ["new", "未学"],
   ["learning", "学习中"],
   ["mastered", "较熟悉"],
   ["saved", "收藏"],
+  ["mistakes", "错词本"],
 ];
 
 /** Level names as the atlas chips show them. */
@@ -92,11 +96,15 @@ export function AtlasPage({
   route: Extract<Route, { page: "atlas" }>;
 }) {
   const atlas = useAtlas();
-  const cards = useStore((s) => s.progress.cards);
+  const progress = useStore((s) => s.progress);
+  const settings = useStore((s) => s.settings);
+  const cards = progress.cards;
   // The full sky marks today's new words in gold too, like the mini one on 今日.
   const todayIds = useMemo(() => todayStarIds(cards), [cards]);
-  const bookmarks = useStore((s) => s.progress.bookmarks);
-  const accent = useStore((s) => s.settings.accent);
+  const bookmarks = progress.bookmarks;
+  const known = progress.known;
+  const mistakes = progress.mistakes;
+  const accent = settings.accent;
   const [q, setQ] = useState(route.q ?? "");
   const deferredQ = useDeferredValue(q);
   const [status, setStatus] = useState<Status>("all");
@@ -154,24 +162,79 @@ export function AtlasPage({
   const topic = route.topic;
   const level = route.level;
 
+  useEffect(() => {
+    try {
+      localStorage.setItem("word-atlas:view", view);
+    } catch {
+      /* optional */
+    }
+  }, [view]);
+
+  const savedSet = useMemo(() => {
+    const out = new Set<string>();
+    for (const id of bookmarks) if (atlas.byId.has(id)) out.add(id);
+    return out;
+  }, [bookmarks, atlas]);
+
+  const knownSet = useMemo(() => new Set(known ?? []), [known]);
+
+  const validMistakes = useMemo(() => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const id of mistakes) {
+      if (atlas.byId.has(id) && !seen.has(id)) {
+        seen.add(id);
+        out.push(id);
+      }
+    }
+    return out;
+  }, [mistakes, atlas]);
+
+  const mistakeSet = useMemo(() => new Set(validMistakes), [validMistakes]);
+  const mistakeBatch = useMemo(() => validMistakes.slice(0, 30), [validMistakes]);
+
   const list = useMemo(() => {
-    const saved = new Set(bookmarks);
-    const ti = topic ? atlas.topics.findIndex((t) => t[0] === topic) : -1;
-    const li = level ? atlas.cefr.indexOf(level) : -1;
     const base = deferredQ.trim()
       ? searchAtlas(atlas, deferredQ, 5000)
       : atlas.words;
+    if (view === "galaxy") return base;
+    const ti = topic ? atlas.topics.findIndex((t) => t[0] === topic) : -1;
+    const li = level ? atlas.cefr.indexOf(level) : -1;
     return base.filter((w) => {
       if (ti >= 0 && w.topic !== ti) return false;
       if (li >= 0 && w.cefr !== li) return false;
       const c = cards[w.id];
-      if (status === "new") return !c;
-      if (status === "learning") return !!c && !isMastered(c);
-      if (status === "mastered") return isMastered(c);
-      if (status === "saved") return saved.has(w.id);
+      const k = knownSet.has(w.id);
+      if (status === "new") return !c && !k;
+      if (status === "learning") return !!c && !isMastered(c) && !k;
+      if (status === "mastered") return isMastered(c) || k;
+      if (status === "saved") return savedSet.has(w.id);
+      if (status === "mistakes") return mistakeSet.has(w.id);
       return true;
     });
-  }, [atlas, deferredQ, topic, level, status, cards, bookmarks]);
+  }, [
+    atlas,
+    deferredQ,
+    view,
+    topic,
+    level,
+    status,
+    cards,
+    knownSet,
+    savedSet,
+    mistakeSet,
+  ]);
+
+  const startMistakesReview = () => {
+    if (mistakeBatch.length === 0) return;
+    const session = buildSession(atlas, progress, settings, {
+      ids: mistakeBatch,
+    });
+    if (!session.steps.length) return;
+    store.progress((p) => ({ ...p, session }));
+    if (settings.sfx) void cue("start");
+    go({ page: "learn" });
+  };
 
   const setFilter = (patch: Partial<Extract<Route, { page: "atlas" }>>) =>
     go({ page: "atlas", topic, level, view: route.view, ...patch }, null, true);
@@ -359,17 +422,39 @@ export function AtlasPage({
         )}
         <div className="filters-row">
           {view !== "galaxy" && (
-            <div className="segmented" role="group" aria-label="学习状态">
-              {STATUS.map(([k, label]) => (
-                <button
-                  key={k}
-                  className={status === k ? "is-on" : ""}
-                  onClick={() => setStatus(k)}
-                  aria-pressed={status === k}
-                >
-                  {label}
-                </button>
-              ))}
+            <div
+              className="segmented status-segmented"
+              role="group"
+              aria-label="学习状态"
+            >
+              {STATUS.map(([k, label]) => {
+                const count =
+                  k === "saved"
+                    ? savedSet.size
+                    : k === "mistakes"
+                      ? validMistakes.length
+                      : null;
+                return (
+                  <button
+                    key={k}
+                    type="button"
+                    className={status === k ? "is-on" : ""}
+                    onClick={() => setStatus(k)}
+                    aria-pressed={status === k}
+                  >
+                    <span>{label}</span>
+                    {count !== null && (
+                      <span
+                        className={`status-count ${
+                          k === "mistakes" && count > 0 ? "is-alert" : ""
+                        }`}
+                      >
+                        {count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
           )}
           <span className="result-count">
@@ -425,6 +510,28 @@ export function AtlasPage({
             </button>
           </div>
         </div>
+        {view !== "galaxy" &&
+          status === "mistakes" &&
+          validMistakes.length > 0 && (
+            <div className="mistakes-bar" role="region" aria-label="错词突击复习">
+              <div className="mistakes-bar-copy">
+                <strong>错词本 · {validMistakes.length} 词</strong>
+                <span>
+                  {validMistakes.length > 30
+                    ? "优先攻克最近答错的 30 个词"
+                    : "把容易忘的词集中过一遍，彻底点亮它们"}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="mistakes-review-btn"
+                onClick={startMistakesReview}
+              >
+                <RotateCcw size={15} />
+                <span>错词突击复习 ({mistakeBatch.length} 词)</span>
+              </button>
+            </div>
+          )}
       </div>
 
       {view === "galaxy" ? (
@@ -507,12 +614,28 @@ export function AtlasPage({
       ) : list.length === 0 ? (
         <div className="empty">
           <img src={`${import.meta.env.BASE_URL}brand/empty.webp`} alt="" />
-          <p>没有找到符合条件的词，试试其他关键词或筛选条件。</p>
+          <p>
+            {status === "mistakes" && validMistakes.length === 0
+              ? "错词本还是空的，做题答错的词会自动收录在这里。"
+              : status === "saved" && savedSet.size === 0
+                ? "还没有收藏词汇，打开任意词卡点击右上角书签即可收藏。"
+                : "没有找到符合条件的词，试试其他关键词或筛选条件。"}
+          </p>
         </div>
       ) : view === "grid" ? (
-        <VirtualGrid items={list} cards={cards} query={q} />
+        <VirtualGrid
+          items={list}
+          cards={cards}
+          knownSet={knownSet}
+          query={deferredQ}
+        />
       ) : (
-        <VirtualList items={list} cards={cards} query={q} />
+        <VirtualList
+          items={list}
+          cards={cards}
+          knownSet={knownSet}
+          query={deferredQ}
+        />
       )}
 
     </div>
@@ -577,10 +700,12 @@ function glossFor(w: WordRef, query: string) {
 function VirtualGrid({
   items,
   cards,
+  knownSet,
   query,
 }: {
   items: WordRef[];
   cards: Record<string, { s: number; st: number }>;
+  knownSet: Set<string>;
   query: string;
 }) {
   const atlas = useAtlas();
@@ -602,11 +727,12 @@ function VirtualGrid({
         const w = items[r * cols + c];
         if (!w) break;
         const card = cards[w.id];
-        const st = card
-          ? card.st === 2 && card.s >= 21
+        const st =
+          knownSet.has(w.id) || (card && card.st === 2 && card.s >= 21)
             ? "is-mastered"
-            : "is-learning"
-          : "";
+            : card
+              ? "is-learning"
+              : "";
         visible.push(
           <button
             key={w.id}
@@ -655,10 +781,12 @@ function VirtualGrid({
 function VirtualList({
   items,
   cards,
+  knownSet,
   query,
 }: {
   items: WordRef[];
   cards: Record<string, { s: number; st: number }>;
+  knownSet: Set<string>;
   query: string;
 }) {
   const atlas = useAtlas();
@@ -674,6 +802,12 @@ function VirtualList({
           if (query.trim()) pushRecent(w.id);
           openWord(w.id);
         };
+        const dotState =
+          knownSet.has(w.id) || (card && card.st === 2 && card.s >= 21)
+            ? "is-mastered"
+            : card
+              ? "is-learning"
+              : "";
         return (
           <div
             key={w.id}
@@ -695,9 +829,7 @@ function VirtualList({
             </span>
             <span className="row-ipa ipa">{w.ipa}</span>
             <span className="row-zh">{glossFor(w, query)}</span>
-            <span
-              className={`row-dot ${card ? (card.st === 2 && card.s >= 21 ? "is-mastered" : "is-learning") : ""}`}
-            />
+            <span className={`row-dot ${dotState}`} />
             <Speak
               url={atlas.audio(w, accent)}
               text={w.word}
