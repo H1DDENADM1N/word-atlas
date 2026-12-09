@@ -14,12 +14,12 @@
 
 **Word Atlas in your pocket: a fully offline Android build.**
 
-7,298 IELTS entries · original illustrations · bundled UK & US speech · exam sentences · zero permissions · works with no network
+7,298 IELTS entries · original illustrations · bundled UK & US speech · exam sentences · no network permission · works with no network
 
 [![Code: MIT](https://img.shields.io/badge/Code-MIT-17283B?style=flat-square)](LICENSE)
 [![Dataset: CC BY 4.0 + BY-SA](https://img.shields.io/badge/Dataset-CC_BY_4.0_%2B_BY--SA-AD5038?style=flat-square)](CONTENT_LICENSE.md)
 ![APK: 1.4 GiB / 1.34 GiB](https://img.shields.io/badge/APK-1.4_GiB_%2F_1.34_GiB-2F5D50?style=flat-square)
-![Permissions: none](https://img.shields.io/badge/Permissions-none-2F5D50?style=flat-square)
+![Permissions: media only](https://img.shields.io/badge/Permissions-media_only-2F5D50?style=flat-square)
 
 [简体中文](README.md)
 
@@ -37,7 +37,7 @@ Same content, different runtime. Upstream is about getting the words into your h
 | :--- | :--- | :--- |
 | Form | Web app + open dataset | Android APK (the same front end inside) |
 | Runtime | A browser on the hosted site or `npm run dev` | Android WebView over `file:///android_asset/www/index.html` |
-| Network | Required: media is fetched and may be cached for offline use | **None**: no `<uses-permission>` at all, `INTERNET` included |
+| Network | Required: media is fetched and may be cached for offline use | **None**: no network permission at all, `INTERNET` included |
 | Local server | Vite dev server / static host | No server, no listening port |
 | Data loading | `fetch()` of sharded JSON | Inlined at build time into `atlas-embed/data.js`, assets ship in the APK |
 | Fallback speech | Browser `speechSynthesis` / system TTS | Bundled Kokoro-82M (sherpa-onnx), no system TTS needed |
@@ -56,7 +56,7 @@ Same content, different runtime. Upstream is about getting the words into your h
 
 | Guarantee | How it holds |
 | :--- | :--- |
-| **It cannot reach the network** | `AndroidManifest.xml` declares no `<uses-permission>` whatsoever. Without `INTERNET` the kernel refuses to create sockets for this UID; no code path gets around it. Cleartext traffic is off and the network security config trusts system CAs only. |
+| **It cannot reach the network** | `AndroidManifest.xml` declares no `INTERNET` (only the foreground media playback, notification and wake-lock permissions the listen player needs). Without `INTERNET` the kernel refuses to create sockets for this UID; no code path gets around it. Cleartext traffic is off and the network security config trusts system CAs only. |
 | **There is no server** | The page is opened from `assets/www` inside the APK over `file://`, with images and audio referenced relatively. Nothing listens on a port and no proxy intercepts requests. |
 | **Nothing is downloaded at runtime** | The word index, 73 entry shards, the exam-sentence and syllable indexes and 17 UI cues are inlined at build time; each of the 30 ambience loops ships as a script injected on demand (`fetch()` does not work under `file://`), so only the chosen one loads; 7,298 illustrations, 7,298 thumbnails and 29,402 recordings ship as files. Not a single network request at runtime. |
 
@@ -124,7 +124,7 @@ The public release contains no OALDPEX recordings. `scripts/atlas/import_audio.p
 
 ## Home-screen widgets
 
-1.0.10 adds three **zero-permission, fully offline** home-screen widgets that pull content to the front instead of manufacturing anxiety:
+1.0.10 adds three **zero-added-permission, fully offline** home-screen widgets that pull content to the front instead of manufacturing anxiety:
 
 - **Stubborn words (2×2)** — picks hard words from your mistake book and relapsed words, swaps one every two hours, with a manual refresh in the top-right; the card's own illustration is the backdrop.
 - **Sentence of the day (4×2 / 5×2)** — one IELTS-context sentence with its Chinese translation each day, on the entry's own illustration, changing by local date.

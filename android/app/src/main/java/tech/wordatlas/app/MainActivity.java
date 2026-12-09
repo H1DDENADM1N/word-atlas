@@ -1,5 +1,6 @@
 package tech.wordatlas.app;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.WallpaperColors;
@@ -11,6 +12,7 @@ import android.content.ComponentName;
 import android.content.ContentValues;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
@@ -41,6 +43,8 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.Toast;
+
+import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -90,9 +94,28 @@ public class MainActivity extends Activity {
     /** The live shell, if any; WidgetKeepAlive asks it to re-publish on the hour. */
     private static volatile WeakReference<MainActivity> live;
 
+    /**
+     * Receives 磨耳朵连播 state from {@link ListenService}.
+     *
+     * <p>Held as a field, not created inline: the service only keeps a
+     * {@link WeakReference} to its listener (a service that outlives the
+     * activity must never root it), so an anonymous object with no other
+     * strong reference is collected at the next GC — after which the mini
+     * player froze while the notification kept advancing. The activity holds
+     * this one; the service's weak reference still lets both go on destroy.
+     */
+    private final ListenService.Listener listenListener = new ListenService.Listener() {
+        @Override
+        public void onListenState(String json) {
+            pushListenState(json);
+        }
+    };
+
     /** Pending `<input type="file">` request from the page. */
     private ValueCallback<Uri[]> filePicker;
     private static final int REQ_PICK_FILE = 0x51;
+    /** Android 13+ asks the user before an app may post its media notification. */
+    private static final int REQ_NOTIFY = 0x52;
 
     /** Bundled Piper voice; no system TTS engine is involved. */
     private OfflineVoice voice;
@@ -131,6 +154,10 @@ public class MainActivity extends Activity {
         // returns false) and <input type="file"> does nothing.
         web.setWebChromeClient(new ShellChrome());
         web.addJavascriptInterface(new Bridge(), "WordAtlasAndroid");
+        // The media service outlives this activity; while it is alive it pushes
+        // each play/pause/track change into the page so the mini player agrees
+        // with the notification and the lock screen.
+        ListenService.setListener(listenListener);
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         ImageView mark = new ImageView(this);
@@ -282,6 +309,27 @@ public class MainActivity extends Activity {
         // ambience loop for no reason; only navigate when there is somewhere
         // to go (a widget route or an external hand-off).
         if (!START_URL.equals(url)) web.loadUrl(url);
+    }
+
+    /**
+     * Hand a 磨耳朵 state change to the page.
+     *
+     * <p>{@link org.json.JSONObject#quote(String)} produces a complete JS string
+     * literal (quotes and escapes included), so the JSON can never break out of
+     * the call — the payload originates in Java, but the titles are Chinese
+     * words and the URLs come from the page, so quoting is not optional.
+     */
+    private void pushListenState(final String json) {
+        final WebView view = web;
+        if (view == null) return;
+        final String script = "window.__waListenState&&window.__waListenState("
+                + JSONObject.quote(json) + ")";
+        view.post(new Runnable() {
+            @Override
+            public void run() {
+                if (web != null) web.evaluateJavascript(script, null);
+            }
+        });
     }
 
     private void configure(WebSettings s) {
@@ -956,6 +1004,77 @@ public class MainActivity extends Activity {
             });
         }
 
+        /* ---------- 磨耳朵连播 (native media service) ---------- */
+
+        /**
+         * Hand the current list to the foreground media service.
+         *
+         * <p>The payload can be a few hundred kilobytes (the atlas defaults to
+         * 7,298 words), which is fine over JNI but would flirt with the Binder
+         * transaction limit as an Intent extra — ListenService hands it across
+         * through a process-local field instead.
+         *
+         * <p>Android 13+ wants an explicit grant before the media notification
+         * can appear; ask here, then start regardless so audio is never blocked
+         * by a permission dialog the user dismisses.
+         */
+        @JavascriptInterface
+        public void listenStart(final String payload) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                            && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                            != PackageManager.PERMISSION_GRANTED) {
+                        requestPermissions(
+                                new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                                REQ_NOTIFY);
+                    }
+                    ListenService.start(MainActivity.this, payload);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void listenPlay() {
+            ListenService.command(MainActivity.this, ListenService.ACTION_PLAY);
+        }
+
+        @JavascriptInterface
+        public void listenPause() {
+            ListenService.command(MainActivity.this, ListenService.ACTION_PAUSE);
+        }
+
+        @JavascriptInterface
+        public void listenNext() {
+            ListenService.command(MainActivity.this, ListenService.ACTION_NEXT);
+        }
+
+        @JavascriptInterface
+        public void listenPrev() {
+            ListenService.command(MainActivity.this, ListenService.ACTION_PREV);
+        }
+
+        @JavascriptInterface
+        public void listenRepeat(String mode) {
+            ListenService.setRepeatMode(MainActivity.this, mode);
+        }
+
+        @JavascriptInterface
+        public void listenStop() {
+            ListenService.command(MainActivity.this, ListenService.ACTION_STOP);
+        }
+
+        @JavascriptInterface
+        public String listenStatus() {
+            return ListenService.status();
+        }
+
+        @JavascriptInterface
+        public String listenState() {
+            return ListenService.snapshot();
+        }
+
         /**
          * One-way hand-off of learning state to the home-screen widgets. The
          * launcher process cannot read WebView storage, so the page publishes a
@@ -1036,6 +1155,12 @@ public class MainActivity extends Activity {
         pushSystemTheme();
     }
 
+    @Override
+    public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (code == REQ_NOTIFY) ListenService.refreshNotification();
+    }
+
     /**
      * `uiMode` is in the activity's configChanges list, so the activity survives
      * a light/dark switch and has to tell the page itself.
@@ -1087,6 +1212,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (live != null && live.get() == this) live = null;
+        // The listen service keeps playing after the task is gone; it must not
+        // keep this (now dead) page's listener.
+        ListenService.setListener(null);
         if (voice != null) {
             voice.release();
             voice = null;

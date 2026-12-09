@@ -31,9 +31,11 @@ import { HistoryPage } from "./pages/History";
 import { Today } from "./pages/Today";
 import { cue } from "./lib/sound";
 import { store, useStore } from "./store/store";
+import { refreshListen, useListen } from "./store/listen";
 import { EntryView } from "./ui/EntryView";
 import { AmbienceController, AmbiencePicker } from "./ui/Ambience";
 import { Logo } from "./ui/Logo";
+import { MiniPlayer } from "./ui/MiniPlayer";
 import { Palette } from "./ui/Palette";
 import { PullToSearch } from "./ui/PullToSearch";
 import { Sheet } from "./ui/Sheet";
@@ -176,6 +178,9 @@ export default function App() {
 
 function Shell({ privateAvailable }: { privateAvailable: boolean }) {
   const { route, word } = useLocation();
+  const atlas = useAtlas();
+  const listen = useListen();
+  const accent = useStore((s) => s.settings.accent);
   const onboarded = useStore((s) => s.settings.onboarded);
   const hidePractice = useStore((s) => s.settings.hidePractice);
   const nav = hidePractice
@@ -216,6 +221,11 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
   const focus = route.page === "learn";
   // The history page is reached from "我的", so keep that tab looking current.
   const activePage = route.page === "history" ? "me" : route.page;
+  // A UK/US switch must also retarget an open listen session: the words stay
+  // put, only the recordings they point at change.
+  useEffect(() => {
+    refreshListen(atlas, accent);
+  }, [atlas, accent]);
   const closePalette = useCallback(() => setPalette(false), []);
 
   // A hidden practice page has no tab to select. A direct link, a browser
@@ -267,7 +277,7 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
 
   return (
     <div
-      className={`app${focus ? " is-focus" : ""}${searchShell ? " is-search" : ""}`}
+      className={`app${focus ? " is-focus" : ""}${searchShell ? " is-search" : ""}${listen.open ? " has-listen" : ""}`}
     >
       <Starfield />
       {!focus && (
@@ -389,6 +399,10 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
           ))}
         </nav>
       )}
+
+      {/* A music-player mini player, docked just above the tab bar. It is the
+          same session on every page, so 磨耳朵 keeps going while browsing. */}
+      {!focus && !searchShell && <MiniPlayer />}
 
       <WordSheet id={word} />
 <Palette open={palette} onClose={closePalette} />

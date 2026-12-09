@@ -33,6 +33,22 @@ interface Shell {
   version(): string;
   /** One-way hand-off of learning state to the home-screen widgets. */
   publishWidgetSnapshot?(json: string): void;
+  /**
+   * 磨耳朵连播, played by the native foreground service so it survives the
+   * app going to the background and appears in the system media controls.
+   * The payload is the same JSON snapshot the page keeps in memory.
+   */
+  listenStart?(payload: string): void;
+  listenPlay?(): void;
+  listenPause?(): void;
+  listenNext?(): void;
+  listenPrev?(): void;
+  listenRepeat?(mode: string): void;
+  listenStop?(): void;
+  /** Lightweight `{open,index,playing,repeat,total}` state. */
+  listenStatus?(): string;
+  /** Full state, including the track list — used once after a page reload. */
+  listenState?(): string;
 }
 
 declare global {
@@ -41,6 +57,10 @@ declare global {
     __waBack?: () => boolean;
     __waSpeakDone?: () => void;
     __waSystemTheme?: (theme: string) => void;
+    /** The native listen service pushes lightweight state here. */
+    __waListenState?: (json: string) => void;
+    /** Ask the page to re-read the native session (after backgrounding). */
+    __waListenSync?: () => void;
   }
 }
 

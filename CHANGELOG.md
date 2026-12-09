@@ -25,6 +25,11 @@
   - 在 `docs/deployment.md` 中补充扁平 Nginx 缓存规则、`VITE_ATLAS_BASE_URL` 远程 CDN 媒体分离、端口 `5188` 冲突排障与 IPv6/本地回环安全说明。
 
 ### Changed
+- **磨耳朵连播：mini player、后台播放、系统媒体控制与进度记忆（安卓端）**：
+  - 播放器从图鉴页底部浮卡改成全局音乐播放器式 mini player，常驻底部导航上方，插画 / 单词 / 释义 / 进度 / 上一个 / 暂停 / 下一个 / 循环 / 关闭集中在一行；切换今日、练习、我的不中断，页面为它留出底部空间。
+  - 安卓端新增 `ListenService`（`mediaPlayback` 前台服务 + `MediaPlayer` + 平台 `MediaSession` + `Notification.MediaStyle`）：按 HOME、锁屏、息屏继续播放，状态栏 / 锁屏 / 蓝牙耳机与基于 MediaSession 的「灵动岛」可暂停、切词、关闭；划掉最近任务也继续播，重开应用自动恢复 mini player。
+  - 新增 `FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_MEDIA_PLAYBACK`、`POST_NOTIFICATIONS`、`WAKE_LOCK` 四条与网络无关的权限；`INTERNET` 仍然不存在。
+  - 连播进度写入 `localStorage`：再次起播从上次听到的词继续；换了筛选条件时，如果那个词还在新列表里就直接跳过去。网页端继续使用 `HTMLAudioElement` + 浏览器 Media Session，共用同一套 mini player。
 - **音频生成管线迁移与加固**：
   - 将 `scripts/atlas/gen_word_audio.py` 与 `gen_sentence_audio.py` 默认声线从即将于 2026 年 12 月 31 日退役的 ElevenLabs `Alice`/`Sarah` 迁移至官方替代声线 `Alicia`（UK）与 `Talia`（US），并支持 `ELEVENLABS_VOICE_UK` / `ELEVENLABS_VOICE_US` 环境变量与 `--voice-uk` / `--voice-us` 命令行参数覆盖。
   - 为 `credits_left` 添加重试与容错处理，避免瞬时网络抖动中断整批合成任务。

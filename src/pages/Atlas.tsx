@@ -3,20 +3,13 @@ import {
   Grid3x3,
   Headphones,
   List,
-  Pause,
-  Play,
-  Repeat,
-  Repeat1,
   Search,
-  SkipBack,
-  SkipForward,
   Sparkles,
   X,
 } from "lucide-react";
 import { Galaxy, todayStarIds, useGalaxyLayout } from "../galaxy/Galaxy";
 import { topicProgress } from "../galaxy/constellation";
 import {
-  useCallback,
   useDeferredValue,
   useEffect,
   useLayoutEffect,
@@ -26,16 +19,12 @@ import {
 } from "react";
 import { useAtlas } from "../atlas/context";
 import type { WordRef } from "../atlas/types";
-import {
-  AudioPlaylist,
-  type PlaylistState,
-  type PlaylistTrack,
-} from "../lib/audio";
 import { morphFrom } from "../lib/motion";
 import { go, openWord, type Route } from "../lib/router";
 import { pushRecent } from "../lib/recent";
 import { isMastered } from "../store/srs";
 import { useStore } from "../store/store";
+import { startListen, toggleListen, useListen } from "../store/listen";
 import { Illustration } from "../ui/Illustration";
 import { isChinese, matchSense, searchAtlas } from "../lib/search";
 import { Speak } from "../ui/Speak";
@@ -112,9 +101,9 @@ export function AtlasPage({
   const deferredQ = useDeferredValue(q);
   const [status, setStatus] = useState<Status>("all");
   const [pickedGalaxyId, setPickedGalaxyId] = useState<string | null>(null);
-  const playlistRef = useRef<AudioPlaylist | null>(null);
-  const [listenOpen, setListenOpen] = useState(false);
-  const [listenState, setListenState] = useState<PlaylistState | null>(null);
+  // The play session is global now: it outlives this page and is drawn by the
+  // shell as a mini player above the tab bar.
+  const listen = useListen();
   const [view, setViewState] = useState<View>(() => initialView(route));
   // Follow the URL when a link switches views while this page is already open.
   useEffect(() => {
@@ -261,70 +250,27 @@ export function AtlasPage({
     return list[0].id;
   }, [view, hasQuery, list, pickedGalaxyId]);
 
-  const buildTracks = useCallback(
-    (words: WordRef[]): PlaylistTrack[] =>
-      words.map((w) => ({
-        id: w.id,
-        url: atlas.audio(w, accent),
-        text: w.word,
-        accent,
-        title: w.word,
-        artist: [w.zh, atlas.cefr[w.cefr]].filter(Boolean).join(" · "),
-        artwork: atlas.img(w, "thumb"),
-      })),
-    [atlas, accent],
+  /**
+   * What the current filter means as a stable identity. The session uses it
+   * to decide whether "continue where I stopped" refers to this list; the
+   * query is lower-cased because search is case-insensitive.
+   */
+  const sourceKey = useMemo(
+    () =>
+      [topic ?? "", level ?? "", status, deferredQ.trim().toLowerCase()].join(
+        "|",
+      ),
+    [topic, level, status, deferredQ],
   );
 
-  useEffect(() => {
-    return () => {
-      playlistRef.current?.destroy();
-      playlistRef.current = null;
-    };
-  }, []);
-
-  // Keep open playlist aligned if the learner switches UK/US accent.
-  useEffect(() => {
-    const pl = playlistRef.current;
-    if (!listenOpen || !pl) return;
-    const st = pl.getState();
-    const updated = st.tracks
-      .map((t) => atlas.byId.get(t.id))
-      .filter((w): w is WordRef => !!w);
-    if (updated.length > 0) {
-      pl.setTracks(buildTracks(updated), st.index);
-    }
-  }, [accent, atlas, buildTracks, listenOpen]);
-
   const toggleListenLoop = () => {
-    if (listenOpen && playlistRef.current) {
-      playlistRef.current.toggle();
+    if (listen.open) {
+      toggleListen();
       return;
     }
     if (list.length === 0) return;
-    let pl = playlistRef.current;
-    if (!pl) {
-      pl = new AudioPlaylist([], { accent, repeat: "all", gapMs: 650 });
-      pl.subscribe(() => setListenState(pl!.getState()));
-      playlistRef.current = pl;
-    }
-    pl.setTracks(buildTracks(list), 0);
-    setListenOpen(true);
-    setListenState(pl.getState());
-    pl.start(0);
+    startListen(atlas, list, { sourceKey, accent });
   };
-
-  const closeListenLoop = () => {
-    playlistRef.current?.stop();
-    setListenOpen(false);
-  };
-
-  const currentTrack =
-    listenOpen && listenState
-      ? (listenState.tracks[listenState.index] ?? null)
-      : null;
-  const currentRef = currentTrack
-    ? (atlas.byId.get(currentTrack.id) ?? null)
-    : null;
 
   return (
     <div className={`page atlas ${view === "galaxy" ? "is-galaxy" : ""}`}>
@@ -435,13 +381,13 @@ export function AtlasPage({
           </span>
           <button
             type="button"
-            className={`listen-toggle ${listenOpen && listenState?.playing ? "is-on" : ""}`}
+            className={`listen-toggle ${listen.open && listen.playing ? "is-on" : ""}`}
             onClick={toggleListenLoop}
-            disabled={!listenOpen && list.length === 0}
-            aria-pressed={listenOpen && !!listenState?.playing}
+            disabled={!listen.open && list.length === 0}
+            aria-pressed={listen.open && listen.playing}
             title="按当前筛选词表后台连播单词发音"
           >
-            {listenOpen && listenState?.playing ? (
+            {listen.open && listen.playing ? (
               <span className="listen-dot" aria-hidden="true" />
             ) : (
               <Headphones size={16} />
@@ -569,100 +515,6 @@ export function AtlasPage({
         <VirtualList items={list} cards={cards} query={q} />
       )}
 
-      {listenOpen && listenState && currentTrack && (
-        <div className="listen-bar" role="region" aria-label="磨耳朵连播控制器">
-          <div className="listen-progress" aria-hidden="true">
-            <i
-              style={{
-                width: `${((listenState.index + 1) / Math.max(1, listenState.tracks.length)) * 100}%`,
-              }}
-            />
-          </div>
-          <div className="listen-info">
-            <div className="listen-word-row">
-              <span className="listen-word" lang="en">
-                {currentTrack.title}
-              </span>
-              <span className="listen-idx">
-                {listenState.index + 1} / {listenState.tracks.length}
-              </span>
-            </div>
-            <span className="listen-zh">
-              {currentRef?.zh ?? currentTrack.artist ?? ""}
-            </span>
-          </div>
-          <div className="listen-controls">
-            <button
-              type="button"
-              className="listen-btn"
-              onClick={() => playlistRef.current?.prev()}
-              aria-label="上一个词"
-              title="上一个词"
-            >
-              <SkipBack size={16} />
-            </button>
-            <button
-              type="button"
-              className="listen-btn listen-btn-play"
-              onClick={() => playlistRef.current?.toggle()}
-              aria-label={listenState.playing ? "暂停连播" : "继续连播"}
-              title={listenState.playing ? "暂停" : "播放"}
-            >
-              {listenState.playing ? <Pause size={17} /> : <Play size={17} />}
-            </button>
-            <button
-              type="button"
-              className="listen-btn"
-              onClick={() => playlistRef.current?.next()}
-              aria-label="下一个词"
-              title="下一个词"
-            >
-              <SkipForward size={16} />
-            </button>
-            <button
-              type="button"
-              className={`listen-btn ${listenState.repeat === "one" ? "is-on" : ""}`}
-              onClick={() =>
-                playlistRef.current?.setRepeat(
-                  listenState.repeat === "one" ? "all" : "one",
-                )
-              }
-              aria-pressed={listenState.repeat === "one"}
-              aria-label={
-                listenState.repeat === "one" ? "单曲循环" : "列表循环"
-              }
-              title={
-                listenState.repeat === "one"
-                  ? "单曲循环（点击切回列表循环）"
-                  : "列表循环（点击切换单曲循环）"
-              }
-            >
-              {listenState.repeat === "one" ? (
-                <Repeat1 size={16} />
-              ) : (
-                <Repeat size={16} />
-              )}
-            </button>
-            <button
-              type="button"
-              className="listen-open"
-              onClick={() => openWord(currentTrack.id)}
-            >
-              <span>查看词卡</span>
-              <ArrowUpRight size={14} />
-            </button>
-            <button
-              type="button"
-              className="listen-btn"
-              onClick={closeListenLoop}
-              aria-label="关闭磨耳朵连播"
-              title="关闭"
-            >
-              <X size={16} />
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

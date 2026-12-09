@@ -14,12 +14,12 @@
 
 **把词光装进手机，完全离线。**
 
-7,298 个雅思词条，原创插画，内置英美音与例句录音，零权限，断网可用。
+7,298 个雅思词条，原创插画，内置英美音与例句录音，无网络权限，断网可用。
 
 [![Code: MIT](https://img.shields.io/badge/Code-MIT-17283B?style=flat-square)](LICENSE)
 [![Dataset: CC BY 4.0 + BY-SA](https://img.shields.io/badge/Dataset-CC_BY_4.0_%2B_BY--SA-AD5038?style=flat-square)](CONTENT_LICENSE.md)
 ![APK: 1.4 GiB / 1.34 GiB](https://img.shields.io/badge/APK-1.4_GiB_%2F_1.34_GiB-2F5D50?style=flat-square)
-![Permissions: none](https://img.shields.io/badge/Permissions-none-2F5D50?style=flat-square)
+![Permissions: media only](https://img.shields.io/badge/Permissions-media_only-2F5D50?style=flat-square)
 
 [English](README.en.md)
 
@@ -37,7 +37,7 @@
 | :--- | :--- | :--- |
 | 交付形态 | 网页应用 + 开放词库 | 安卓 APK（内含同一份前端） |
 | 运行环境 | 浏览器访问网站或 `npm run dev` | 安卓 WebView，`file:///android_asset/www/index.html` |
-| 网络 | 需要：媒体按需加载，可缓存供离线使用 | **完全不需要**：清单里没有任何权限，不含 `INTERNET` |
+| 网络 | 需要：媒体按需加载，可缓存供离线使用 | **完全不需要**：清单里没有网络权限，不含 `INTERNET` |
 | 本地服务 | Vite dev server / 静态托管 | 不启动服务、不监听端口 |
 | 数据加载 | `fetch()` 拉分词片 | 构建期内联为 `atlas-embed/data.js`，资源随包 |
 | 语音兜底 | 浏览器 `speechSynthesis` / 系统 TTS | APK 内置 Kokoro-82M（sherpa-onnx），不需要系统 TTS |
@@ -56,13 +56,14 @@
 
 | 保证 | 怎么做到的 |
 | :--- | :--- |
-| **不能联网** | `AndroidManifest.xml` 里没有任何 `<uses-permission>`。缺少 `INTERNET`，系统内核拒绝为该 UID 创建 socket，代码层绕不过去。另设 `usesCleartextTraffic="false"` 与只信任系统证书的 Network Security Config。 |
+| **不能联网** | `AndroidManifest.xml` 里没有 `INTERNET`（只声明磨耳朵连播所需的前台媒体播放、通知与唤醒锁）。缺少 `INTERNET`，系统内核拒绝为该 UID 创建 socket，代码层绕不过去。另设 `usesCleartextTraffic="false"` 与只信任系统证书的 Network Security Config。 |
 | **没有服务器** | 页面从 APK 内的 `assets/www` 直接以 `file://` 打开，图片和录音相对引用。整个应用不监听任何端口，不做请求拦截代理。 |
 | **没有运行时下载** | 词库索引、73 个词条分片、真题例句与音节标注索引、17 段界面音效在构建时内联；三十条环境声各打成一条按需注入的脚本（`file://` 下 `fetch()` 不可用），选中哪条才加载哪条；26 个查词兜底分片、7,298 幅插画、7,298 张缩略图、29,402 段录音作为文件放进 APK。运行时没有一次网络请求。 |
 
 另外：不含账号、埋点、统计或第三方 SDK。
 
 ### 为手机补的几处
+- **磨耳朵连播变成了真正的手机播放器。** 图鉴里按当前筛选词表起播后，底部导航上方常驻一条音乐播放器式的 mini player：插画、单词、中文释义、进度与上一个 / 暂停 / 下一个 / 循环 / 关闭都在一条 62 px 的横条里，翻到今日、练习、我的都不消失，页面底部会为它让出空间。安卓版把播放交给 `ListenService` 前台媒体服务（`MediaPlayer` + 平台 `MediaSession`）：按 HOME、锁屏、息屏都继续读，状态栏 / 锁屏 / 蓝牙耳机与基于 MediaSession 的「灵动岛」都能暂停、切词、关闭；任务被划掉也继续播，重开应用会从服务里取回完整列表并恢复 mini player。连播进度写进 `localStorage`，再次点击从上次听到的词继续；换了筛选条件时，如果那个词还在新列表里就直接跳过去。网页版仍走 `HTMLAudioElement` + 浏览器 Media Session，同一套界面。
 
 这一版在移植之外还做了这些：
 
@@ -99,9 +100,9 @@
 - **「导入备份 / 清空记录」能点了。** 壳层漏配 `WebChromeClient` 时，`confirm()` 静默返回 `false`、文件选择器根本不弹。补上 `onJsConfirm` / `onShowFileChooser` 后恢复。
 - **进度能搬到网页版，也能搬回来。** 上游网站的导入比本机严得多：它会把整份文件重新过一遍自己的校验器，`progress.drills` 缺失、或它认识的 22 个设置项里少一个（`examDate`、`illus`、`recall`……），就整份拒收，本机原来的导出因此总是得到「备份内容不完整或格式有误」。「我的 → 数据」里因此多了两个按钮：**导出网页版兼容备份**补上 `drills: {}` 与它要的全部设置项（本机独有的 30 条环境声只送它认得的 8 条，其余按 `stars`；`days` 里 `c > r` 会夹到 `r`），**从网页版备份导入**把 `drills`、`books`、考试计划这些本机没有的字段丢掉，保留卡片、每日统计和它能表达的设置。规则抄在 `src/store/web-backup.ts`，八条测试逐项复刻上游的校验；实机导出的 895 词备份在 [0xlei.tech/words](https://0xlei.tech/words/) 上直接提示「已恢复 895 个词的学习记录」。
 - **查过的词能找回来了。** 上游网页版的搜索面板有「最近查过」，安卓版之前只有一个静态提示行。现在对齐上游并放大：搜索面板空查询时先列**最近查过的 6 条**，标题右侧是「清空」和「查看全部 N 条 →」；一条都没有时改推 6 个按本地日期轮换的「试试这些词」。点搜索结果、推荐词、历史词，或在图鉴里输过关键词后点开某个词，都会记一次；练习页的「最近学过」是 FSRS 学习进度，与它互不相干。独立的 `#/history` 页列出全部记录（最多 **20** 条），按最近优先、只编序号**不记时间戳**，从「我的 → 查词历史」进入，空状态可以直接唤起搜索面板。数据放在独立的 `word-atlas:recent-search` 键里，是一条纯 `string[]`（`[id, ...旧.filter(x => x !== id)].slice(0, 20)`），**不进 `Progress`、不进任何备份、不随「清空记录」一起删除**；坏 JSON、写入失败、换词库后的陈旧 ID 都只是静默降级。面板还补回了上游的移动端点按：右上「取消」、键盘 `enterKeyHint="search"`，并注册成 overlay，让系统返回键先关面板而不是直接退页。实现与十条单测见 `src/lib/recent.ts`、`src/lib/recent.test.ts`。
-- **别的 app 里也能查词了。** 1.0.10 起词光注册了 `ACTION_PROCESS_TEXT` 与 `ACTION_SEND`（`text/plain`）两个意图过滤器，因此长按任意应用里的一个词即可在「翻译」选择器里选中词光，或在分享面板里把一段文本分享给词光。原生层从 `EXTRA_PROCESS_TEXT` / `EXTRA_TEXT` 取出文本，构造 `#/atlas?q=<词>&waSource=external` 加载页面；图鉴页看到 `waSource=external` 就把匹配到的词写进「最近查过」，与在应用内搜索完全同一条路径。两个过滤器都不新增任何权限，仍然零权限、完全离线。实现见 `android/app/src/main/AndroidManifest.xml` 的 `MainActivity` 意图过滤器、`MainActivity.java` 的 `launchUrl`，以及 `src/pages/Atlas.tsx` 的外部来源处理。
+- **别的 app 里也能查词了。** 1.0.10 起词光注册了 `ACTION_PROCESS_TEXT` 与 `ACTION_SEND`（`text/plain`）两个意图过滤器，因此长按任意应用里的一个词即可在「翻译」选择器里选中词光，或在分享面板里把一段文本分享给词光。原生层从 `EXTRA_PROCESS_TEXT` / `EXTRA_TEXT` 取出文本，构造 `#/atlas?q=<词>&waSource=external` 加载页面；图鉴页看到 `waSource=external` 就把匹配到的词写进「最近查过」，与在应用内搜索完全同一条路径。两个过滤器都不新增任何权限，仍然完全离线。实现见 `android/app/src/main/AndroidManifest.xml` 的 `MainActivity` 意图过滤器、`MainActivity.java` 的 `launchUrl`，以及 `src/pages/Atlas.tsx` 的外部来源处理。
 - **整套界面音效换成星空音色，点按判定改到抬手时。** 1.0.11 之前只有翻卡、判题、打开词条这几个动作有音效，`tap.mp3` 备了料却一直没接线。接上之后逐段量过全部 47 个音频，问题出在上游 `scripts/atlas/build_sfx.py` 的 UI 母带链里有一句 `afade=t=out:st=0:d=0.001`，从 **0 秒**开始 1 ms 淡到 0，把 9 个 cue 全截成「开头约 10 ms 一点波形 + 后面整段数字静音」（源文件峰值 −21 ~ −32 dBFS），再乘偏低增益和默认环境声，手机上基本听不见；`twinkle` 波形完整但按 `I=-24 LUFS` 母带、增益 0.22 也偏轻。现在由 `scripts/atlas/gen_cosmic_sfx.py` 调 **ElevenLabs 音效生成 API** 重做 11 段（tap / key / flip / page / correct / wrong / start / complete / streak / twinkle / splash-burst）：提示词明确要求 0.8–2.5 kHz 的**有音高玻璃钟琴单音**，并禁止低频轰鸣与气声嘶声。第一版提示词太「氛围」，`start` 的能量几乎全在 500 Hz 以下（手机上几乎无声），另几段全是 4 kHz 以上的沙沙声，已全部推翻重生成；手工正弦合成的版本也因音色发闷、千篇一律而弃用。母带在 Python 里裁掉前后静音、600 Hz 高通、把最响 100 ms RMS 统一到 −20 dBFS 并保留 −3 dBFS 峰值上限，原始 take 缓存在 `.local/forge/sfx/`（不重复扣费），每段还校验 500 Hz–4 kHz 能量确实占主导。播放增益按环境声底噪（约 −31 dBFS）统一标定为 0.60（tap 0.45），11 段有效响度落在底噪之上 3.6–6.1 dB，与原本就清晰的 `fly`（6.0 dB）/ `ignite`（9.0 dB）同一档，**17 段全部可闻**；`build_sfx.py` 已跳过这 11 个名字并修掉那句 afade，免得重跑母带把静音版本写回去。上游同源问题已提交 [designfuchen/word-atlas#48](https://github.com/designfuchen/word-atlas/issues/48)。
-- **滑动不再被当成点击。** 反馈原先在 `pointerdown` 就触发，手指从按钮上开始滑动/滚动也会响一声、震一下。现在改成 `pointerup` 判定真正的轻触：位移超过 10 px、长按超过 600 ms、`pointercancel`、第二根手指落下都会作废；再加 130 ms 冷却，连点和双击不会连成一串。只认**真实控件**（按钮、链接、开关、分段选择、滑块、下拉框），点空白处、拖星图、点非按钮卡片一律不反馈；键盘 Enter / 空格激活仍会补一次。每次操作**只震一下**，翻卡 / 判题由键盘触发时补一下（触摸时已震过就自动让开），页面切换、打字完成、打开词条不震。音效引擎：带软限幅的独立总线、最多八条并发、首尾 1.5 ms / 12 ms 包络、启动预解码、环境声不经过限幅器。「我的 → 界面音效」正下方新增**界面震动**开关，两者互不影响：关掉音效仍可震动，关掉震动仍有声音；打开时立刻给一段示例震动。震动由原生 `WordAtlasAndroid.vibrate()` 走 `View.performHapticFeedback`（轻点 / 点击 / 成功 / 判错各一档），由窗口管理器代发，**不需要 `VIBRATE` 权限，manifest 仍然一个 `<uses-permission>` 都没有**；网页版退回 `navigator.vibrate`。另外补齐了**拼写题（「继续旅程」里的打字）**的音效与震动：IME 输入不产生 pointer 事件，全局轻触监听根本看不到它，所以 `SpellInput` 之前既没有 `cue("key")` 也没有震动，只有练习页的打字有声音；现在两处共用 `typingFeedback()`，逐字符播放打字机音、震动按 110 ms 节流避免连打变成持续嗡嗡，`key.mp3` 也换成 ElevenLabs 生成的**单次按键**老式打字机 clack（生成多个候选用起音点分析挑出只有一下的，母带裁到 0.12 s，即使模型返回连打也只保留第一下；中频主导、无嘶声），启动时预解码保证第一个字符就出声。实现见 `src/lib/feedback.ts`、`src/lib/sound.ts`、`src/lib/native.ts`、`scripts/atlas/gen_cosmic_sfx.py` 与 `MainActivity.Bridge.vibrate`。
+- **滑动不再被当成点击。** 反馈原先在 `pointerdown` 就触发，手指从按钮上开始滑动/滚动也会响一声、震一下。现在改成 `pointerup` 判定真正的轻触：位移超过 10 px、长按超过 600 ms、`pointercancel`、第二根手指落下都会作废；再加 130 ms 冷却，连点和双击不会连成一串。只认**真实控件**（按钮、链接、开关、分段选择、滑块、下拉框），点空白处、拖星图、点非按钮卡片一律不反馈；键盘 Enter / 空格激活仍会补一次。每次操作**只震一下**，翻卡 / 判题由键盘触发时补一下（触摸时已震过就自动让开），页面切换、打字完成、打开词条不震。音效引擎：带软限幅的独立总线、最多八条并发、首尾 1.5 ms / 12 ms 包络、启动预解码、环境声不经过限幅器。「我的 → 界面音效」正下方新增**界面震动**开关，两者互不影响：关掉音效仍可震动，关掉震动仍有声音；打开时立刻给一段示例震动。震动由原生 `WordAtlasAndroid.vibrate()` 走 `View.performHapticFeedback`（轻点 / 点击 / 成功 / 判错各一档），由窗口管理器代发，**不需要 `VIBRATE` 权限**；网页版退回 `navigator.vibrate`。另外补齐了**拼写题（「继续旅程」里的打字）**的音效与震动：IME 输入不产生 pointer 事件，全局轻触监听根本看不到它，所以 `SpellInput` 之前既没有 `cue("key")` 也没有震动，只有练习页的打字有声音；现在两处共用 `typingFeedback()`，逐字符播放打字机音、震动按 110 ms 节流避免连打变成持续嗡嗡，`key.mp3` 也换成 ElevenLabs 生成的**单次按键**老式打字机 clack（生成多个候选用起音点分析挑出只有一下的，母带裁到 0.12 s，即使模型返回连打也只保留第一下；中频主导、无嘶声），启动时预解码保证第一个字符就出声。实现见 `src/lib/feedback.ts`、`src/lib/sound.ts`、`src/lib/native.ts`、`scripts/atlas/gen_cosmic_sfx.py` 与 `MainActivity.Bridge.vibrate`。
 - **底部导航可以只留三栏。** 「我的 → 外观」新增「隐藏练习」开关：打开后底部导航只剩今日、图鉴、我的三栏，三者自动等宽占满整行，不再留出右侧空白，也不会把「我的」挤到左边；今日页没有进行中的学习时，那个「打字练习」入口也一并收起。站在练习页时打开开关会自动跳回今日，避免停在已隐藏的页面；该设置随备份与网页版互通。
 
 完整实现、体积构成与逐条排查记录见 **[docs/android.md](docs/android.md)**。
@@ -115,7 +116,7 @@
 | 插画 | **7,298** 幅，512 px WebP，另带缩略图 |
 | 录音 | **29,402** 段：英音、美音、两句例句朗读（日常 7,298 + 雅思语境 7,298），以及 105 个同形异音词的第二读音（分享版里 76 个词的两个读音都用 Commons 真人录音；OALDPEX 真人版仅限私用构建） |
 | 复习 | TS-FSRS 间隔复习，目标记忆率可调 |
-| 功能 | 今日、图鉴、词卡、词汇星图（WebGL2）、四类练习、打字练习、查词历史、外部查词（PROCESS_TEXT / 分享）、查词兜底（ECDICT 音标 / 释义）、导出 / 恢复备份（含与网页版互通）、Anki CSV 导出，以及 2026-12-09 跟上游带来的磨耳朵后台连播（Media Session）、拼写逐字符纠错、只学新词与自定义每日新词量、例句内点词速查、星图搜索候选 |
+| 功能 | 今日、图鉴、词卡、词汇星图（WebGL2）、四类练习、打字练习、查词历史、外部查词（PROCESS_TEXT / 分享）、查词兜底（ECDICT 音标 / 释义）、导出 / 恢复备份（含与网页版互通）、Anki CSV 导出，以及 2026-12-09 跟上游带来的磨耳朵连播（安卓端由原生前台媒体服务接管）、拼写逐字符纠错、只学新词与自定义每日新词量、例句内点词速查、星图搜索候选 |
 | 数据存放 | 本地优先，无账号无服务器，记录只在这台设备上 |
 
 内容来源同样一致：释义、例句与搭配由大语言模型按统一词典规范撰写，插画由图像模型逐词绘制，例句朗读由 ElevenLabs 合成。存量录音用的是英音 Alice / 美音 Sarah；上游已把生成脚本的默认声线换成 Alicia / Talia，以后重做或补录的音频会是新声线，随包的老录音仍是原来的。以上内容经过自动结构与一致性校验，但**尚未逐条人工审校**，可能有错。不是官方雅思词表，也不承诺提分。
@@ -126,7 +127,7 @@
 
 ## 桌面小部件
 
-1.0.10 新增三款**零权限、完全离线**的主屏小部件，用内容而不是焦虑把人拉回来：
+1.0.10 新增三款**零新增权限、完全离线**的主屏小部件，用内容而不是焦虑把人拉回来：
 
 - **顽固词（2×2）**：从错词本与重犯词里挑出难词，每两小时自动换一个，右上角可手动刷新；背景是该词的原创插画。
 - **今日一句（4×2 / 5×2）**：每日一句雅思语境例句与中文译文，背景为词条插画，按本地日期换句。
@@ -134,7 +135,7 @@
 
 学习进度由网页层通过 `publishWidgetSnapshot` 单向交给原生层，小部件只读不写：不联网、不申请任何额外权限、不含账号或统计。三种卡面均跟随系统深浅色、可缩放，插画复用包内素材。从最近任务里划掉应用后，三张卡仍能打开对应页面，顽固词也还能继续刷新；保活的是一个没有前台状态、没有通知、也不申请权限的普通服务，整点刷新也只是一个主线程定时器，没有精确闹钟、没有前台服务。设计与实现细节见 [docs/android-widgets.md](docs/android-widgets.md)。
 
-> 小部件已在构建链路逐项验证通过（资源编译、Java 编译、dex、签名、零权限、组件注册），桌面显示与交互（拖拽缩放、深浅色切换、刷新与跳转）也已通过真机实测。
+> 小部件已在构建链路逐项验证通过（资源编译、Java 编译、dex、签名、无新增权限、组件注册），桌面显示与交互（拖拽缩放、深浅色切换、刷新与跳转）也已通过真机实测。
 
 ## 安装
 

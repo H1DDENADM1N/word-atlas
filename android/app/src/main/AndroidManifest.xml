@@ -2,15 +2,28 @@
 <!--
   Word Atlas · offline edition
 
-  There is intentionally no <uses-permission> element in this manifest — not even
+  There is intentionally no network permission in this manifest — not even
   android.permission.INTERNET. Without it the OS refuses to create sockets for
   this UID, so the app cannot reach the network under any circumstances. All
   content is unpacked from the APK and opened through file:///android_asset.
-  The widget keep-alive service is a plain Service, so it needs no permission
-  and shows no notification.
+
+  The four permissions below are all about 磨耳朵连播, and none of them grants
+  network or storage access:
+    · FOREGROUND_SERVICE / FOREGROUND_SERVICE_MEDIA_PLAYBACK let the player
+      keep running with the screen off (Android 14 requires the typed one);
+    · POST_NOTIFICATIONS shows the media controls in the status bar / lock
+      screen on Android 13+ (asked at runtime);
+    · WAKE_LOCK keeps the CPU alive while the recording plays.
+  The widget keep-alive service is a plain Service: no permission, no
+  notification.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="tech.wordatlas.app">
+
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <application
         android:allowBackup="true"
@@ -58,6 +71,19 @@
         <service
             android:name=".WidgetKeepAlive"
             android:exported="false"
+            android:stopWithTask="false" />
+
+        <!--
+          磨耳朵连播. A mediaPlayback foreground service: it owns the recordings,
+          the MediaSession and the media notification, so playback survives the
+          app going to the background and the lock-screen / status-bar controls
+          work. It deliberately outlives the task (stopWithTask=false) like a
+          music player; swipe the notification away (or press 关闭) to stop it.
+        -->
+        <service
+            android:name=".ListenService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback"
             android:stopWithTask="false" />
 
         <!--

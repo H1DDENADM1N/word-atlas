@@ -20,7 +20,7 @@
 
 | 保证 | 做法 |
 | :--- | :--- |
-| **不能联网** | `AndroidManifest.xml` 里没有任何 `<uses-permission>`，包括 `INTERNET`。没有这个权限，系统内核拒绝为该 UID 创建 socket，代码层面无法绕过。另外还设了 `usesCleartextTraffic="false"` 与只允许系统证书的 Network Security Config。 |
+| **不能联网** | `AndroidManifest.xml` 里没有 `INTERNET`（只声明磨耳朵连播所需的前台媒体播放、通知与唤醒锁四条非网络权限）。没有这个权限，系统内核拒绝为该 UID 创建 socket，代码层面无法绕过。另外还设了 `usesCleartextTraffic="false"` 与只允许系统证书的 Network Security Config。 |
 | **没有端口 / 没有本地服务** | 不跑 HTTP 服务器，也不做请求拦截代理。页面直接用 `file:///android_asset/www/index.html` 打开，图片和录音同目录相对引用。整个应用不监听任何端口。 |
 | **没有运行时下载** | 词库索引、73 个词条分片、17 段界面音效被内联进 `atlas-embed/data.js`；7,298 幅插画、7,298 张缩略图、29,402 段录音以文件形式放进 APK 的 `assets/www`。运行时没有任何 `fetch`。 |
 | **不依赖系统 TTS** | 录音缺失时用 APK 内自带的开源语音引擎（sherpa-onnx + Kokoro-82M 音色）合成，不用 `TextToSpeech`、不用 `speechSynthesis`，也不需要用户在系统里装语音包。 |
@@ -458,7 +458,7 @@ async function illustration(src: string | null) {
 
 `ShareProvider` 只认 `cacheDir/share/<文件名>`，并对 `..` 和路径分隔符做了拒绝，不会变成任意文件读取口。临时文件按 24 小时清理。
 
-这一跳之后仍然**没有任何权限声明**（`aapt2 dump permissions` 只输出包名），也不需要 `WRITE_EXTERNAL_STORAGE`。
+这一跳不需要任何额外权限，也不需要 `WRITE_EXTERNAL_STORAGE`（清单里只有磨耳朵连播要用的前台媒体播放、通知与唤醒锁四条非网络权限）。
 
 ## 自测
 
@@ -496,7 +496,7 @@ node scripts/android/verify_speech.mjs budget
 - **内置语音**（真机 arm64）：打开 `upgrade` 词卡（第二条例句无录音），**还没点任何按钮**，日志里已经有 `loaded kokoro in 842 ms` 和 `rendered 187,593 samples (7.82 s) in 3632 ms · rtf 0.46`；随后点第二个喇叭 → `spoke 187,593 samples (7.82 s) in 7799 ms`，**没有新的渲染日志**（说明命中预渲染缓存，点按零等待），播放时长与音频长度一致（尾巴没被切）；再点一次 → 3.20 s 处 `stopped early`，能打断且不崩溃；页面里 `typeof window.speechSynthesis === "undefined"`，确认完全没有走系统语音；
 - 导出两段样音核对音质：en-GB 3.60 s（峰值 0.903 / RMS 0.117）、en-US 2.96 s（峰值 0.715 / RMS 0.104），24 kHz 单声道，非静音；
 - **分享卡片**：点词卡右上角生成 1080×1440 PNG，落到 `下载/Word Atlas/`，随后自动弹出系统面板（标题 `Share 1 image`、预览缩略图正常、列表里有微信 / 邮件 / 抖音）；`logcat` 里 `Permission Denial` 与 `FileUriExposed` 计数为 0，返回键关掉面板后应用原样恢复；
-- `zipalign -c` 校验通过，`apksigner verify` 通过，`aapt2 dump` 确认无任何权限声明。
+- `zipalign -c` 校验通过，`apksigner verify` 通过，`aapt2 dump` 确认只有媒体播放相关权限、没有任何网络权限。
 
 手机学习界面的复验（Android 16，OnePlus PLR110，1272×2800 @560dpi，即 363×800 CSS px）：
 
@@ -511,6 +511,16 @@ node scripts/android/verify_speech.mjs budget
 另外用 Chromium 以 `file://` 打开同一份产物做了交叉验证：12 个图块、词卡插图、例句、录音（`duration` 可读出）全部正常，无失败请求。
 
 > 模拟器上的 WebView 是 113 版，比桌面 Chromium 旧。图鉴网格最初因 `<button>` 内的弹性子元素没有拿到宽度而空白，已通过给 `.tile .illo` 显式设宽修复——这类问题只有在真机 / 旧内核上才会暴露。
+
+## 磨耳朵连播：原生媒体服务
+
+WebView 里的 `<audio>` 在 Activity 进入后台时会被暂停，`navigator.mediaSession` 也不会被 Android WebView 注册到系统，所以「后台接着读 + 锁屏控制」不能靠网页层实现。安卓版因此把连播交给 `ListenService`：
+
+- **前台服务**：`foregroundServiceType="mediaPlayback"`，`MediaPlayer` 逐个播放 `assets/www/atlas/audio/...`，`setWakeMode(PARTIAL_WAKE_LOCK)` 保证息屏时 CPU 不休眠；`AudioManager` 申请音频焦点，来电 / 其他播放器抢焦点时暂停，恢复后继续；拔耳机（`ACTION_AUDIO_BECOMING_NOISY`）立即暂停。
+- **系统媒体控制**：平台 `MediaSession`（不是 AndroidX）+ `Notification.MediaStyle` 通知，提供播放 / 暂停 / 上一个 / 下一个 / 关闭。状态栏、锁屏、蓝牙耳机与基于 MediaSession 的「灵动岛」都读同一份会话；通知的小图标是 `res/drawable/ic_stat_listen.xml`，大图标与锁屏封面用当前词的缩略图。
+- **与网页的分工**：页面只负责「播哪些词、从第几个开始、循环模式」，把 JSON 交给原生（`listenStart`）；原生每次切词回推一条轻量状态 `{open,index,playing,repeat,total}`，页面据此更新 mini player 并写入 `localStorage`。页面被重载或任务被划掉后重开，`listenState()` 会带回完整列表，mini player 原样恢复。7,298 个词的 JSON 不放进 Intent extra（会撞 Binder 上限），而是走进程内静态字段。
+- **权限**：`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_MEDIA_PLAYBACK`（Android 14）、`POST_NOTIFICATIONS`（Android 13+，首次起播时请求）、`WAKE_LOCK`。四条都与网络无关，`INTERNET` 仍然不存在。
+- **退出**：通知上的「关闭」或 mini player 的 × 会 `stopForeground` + `stopSelf`；单纯划掉最近任务不会停（`stopWithTask="false"`），这是音乐播放器的预期行为。
 
 ## 环境声：随前后台淡出 / 淡入
 

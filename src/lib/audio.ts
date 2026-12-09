@@ -235,6 +235,13 @@ export function stopAudio() {
   if (activePlaylist?.getState().playing) {
     activePlaylist.pause();
   }
+  // In the APK the listen loop lives in a native foreground service, which
+  // `activePlaylist` knows nothing about. A no-op when it is not running.
+  try {
+    shell?.listenPause?.();
+  } catch {
+    /* older shell without the media bridge */
+  }
   duck(false);
 }
 
@@ -273,6 +280,13 @@ export async function play(
 ) {
   if (activePlaylist?.getState().playing) {
     activePlaylist.pause();
+  }
+  // The APK's listen loop is a native media service; a single word from a card
+  // must not talk over it. Pausing also updates the mini player via the shell.
+  try {
+    shell?.listenPause?.();
+  } catch {
+    /* older shell without the media bridge */
   }
   stopSingleShot();
   const mine = ++token;
