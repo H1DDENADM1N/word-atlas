@@ -5,7 +5,7 @@ import { exportAnkiCsv } from "../store/anki";
 import { applySpellSetting } from "../store/session";
 import { isMastered } from "../store/srs";
 import { buildPalette } from "../lib/m3";
-import { saveBlob } from "../lib/native";
+import { isShell, saveBlob } from "../lib/native";
 import { previewHaptic } from "../lib/feedback";
 import { go } from "../lib/router";
 import { RECENT_CAP, resolveRecent, subscribeRecent } from "../lib/recent";
@@ -560,7 +560,9 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
             </button>
             <input ref={webFile} type="file" accept="application/json,.json" hidden onChange={(e) => e.target.files?.[0] && restore(e.target.files[0]).finally(() => (e.target.value = ""))} />
           </div>
-          <OfflinePacks />
+          {/* CEFR offline packs cache media with `fetch` + CacheStorage, neither of
+              which works under file:// — the APK already ships every asset. */}
+          {!isShell && <OfflinePacks />}
         </section>
       </div>
     </div>

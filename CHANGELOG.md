@@ -30,6 +30,7 @@
   - 在 `docs/deployment.md` 中补充扁平 Nginx 缓存规则、`VITE_ATLAS_BASE_URL` 远程 CDN 媒体分离、端口 `5188` 冲突排障与 IPv6/本地回环安全说明。
 
 ### Changed
+- **「我的 → 数据与离线」在安卓壳里不再显示 PWA 离线包面板**：该面板用 `fetch` + CacheStorage 预缓存 A1–C2 词条与音频，`file://` 下两者都不可用；APK 本就全量随包，显示出来只会点一次失败一次。判定用 `isShell`，网页版不受影响。
 - **磨耳朵连播：mini player、后台播放、系统媒体控制与进度记忆（安卓端）**：
   - 播放器从图鉴页底部浮卡改成全局音乐播放器式 mini player，常驻底部导航上方，插画 / 单词 / 释义 / 进度 / 上一个 / 暂停 / 下一个 / 循环 / 关闭集中在一行；切换今日、练习、我的不中断，页面为它留出底部空间。
   - 安卓端新增 `ListenService`（`mediaPlayback` 前台服务 + `MediaPlayer` + 平台 `MediaSession` + `Notification.MediaStyle`）：按 HOME、锁屏、息屏继续播放，状态栏 / 锁屏 / 蓝牙耳机与基于 MediaSession 的「灵动岛」可暂停、切词、关闭；划掉最近任务也继续播，重开应用自动恢复 mini player。
