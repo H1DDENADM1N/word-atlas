@@ -5,6 +5,7 @@ import type { Entry } from "../atlas/types";
 import { play, stopAudio } from "../lib/audio";
 import { focusField, revealField } from "../lib/keyboard";
 import { typingFeedback } from "../lib/feedback";
+import { diffSpelling } from "../lib/diff";
 import { cue } from "../lib/sound";
 import { hashSeed } from "../lib/text";
 import { accepts, acceptsSentence } from "../lib/spelling";
@@ -318,6 +319,7 @@ function TypingRound({ mode, entries, onExit, onAgain }: { mode: Mode; entries: 
             );
           })}
         </p>
+        {revealed && value.trim().length > 0 && !fits(value) && <PracticeSpellDiff typed={value} expected={target} />}
         <input
           ref={input}
           className="typing-input"
@@ -369,6 +371,34 @@ function TypingRound({ mode, entries, onExit, onAgain }: { mode: Mode; entries: 
           第 {i + 1}/{entries.length} 项
         </p>
       </section>
+    </div>
+  );
+}
+
+function PracticeSpellDiff({ typed, expected }: { typed: string; expected: string }) {
+  const diff = useMemo(() => diffSpelling(typed, expected), [typed, expected]);
+  return (
+    <div className="spell-diff spell-diff-practice" aria-label="拼写对比">
+      <div className="spell-diff-row">
+        <span className="spell-diff-label">你的拼写</span>
+        <span className="spell-diff-word" lang="en">
+          {diff.typed.map((tok, i) => (
+            <span key={i} className={`diff-ch diff-${tok.kind}`}>
+              {tok.ch}
+            </span>
+          ))}
+        </span>
+      </div>
+      <div className="spell-diff-row">
+        <span className="spell-diff-label">正确拼写</span>
+        <span className="spell-diff-word" lang="en">
+          {diff.expected.map((tok, i) => (
+            <span key={i} className={`diff-ch diff-${tok.kind}`}>
+              {tok.ch}
+            </span>
+          ))}
+        </span>
+      </div>
     </div>
   );
 }

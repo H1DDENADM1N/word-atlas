@@ -2,6 +2,7 @@ import { ChevronRight, Clock3, Download, FileSpreadsheet, Globe, Minus, Plus, Ro
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAtlas } from "../atlas/context";
 import { exportAnkiCsv } from "../store/anki";
+import { applySpellSetting } from "../store/session";
 import { isMastered } from "../store/srs";
 import { buildPalette } from "../lib/m3";
 import { saveBlob } from "../lib/native";
@@ -59,12 +60,16 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
   const file = useRef<HTMLInputElement>(null);
   const webFile = useRef<HTMLInputElement>(null);
   const [recentN, setRecentN] = useState(() => resolveRecent(atlas).length);
+  const [customDaily, setCustomDaily] = useState(() => String(settings.dailyNew));
 
   useEffect(() => {
     const refresh = () => setRecentN(resolveRecent(atlas).length);
     refresh();
     return subscribeRecent(refresh);
   }, [atlas]);
+  useEffect(() => {
+    setCustomDaily(String(settings.dailyNew));
+  }, [settings.dailyNew]);
 
   const stats = useMemo(() => {
     const cards = Object.values(progress.cards);
@@ -101,19 +106,25 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
     const where = await saveBlob(blob, `word-atlas-web-backup-${dayKey()}.json`);
     toast(where === "shell" ? "网页版备份已保存到下载目录" : "网页版备份已下载", "ok");
   };
-  const downloadAnki = () => {
+  const downloadAnki = async () => {
     const { csv, count } = exportAnkiCsv(atlas, progress);
     if (!count) return toast("还没有已学或收藏的词，先去学几个吧。", "warn");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `word-atlas-anki-${dayKey()}.csv`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    toast(`已导出 ${count} 个词（Anki CSV）`, "ok");
+    // Go through saveBlob like the other exports: inside the APK this hands the
+    // file to the shell, which writes it to Download/Word Atlas. A plain
+    // <a download>.click() is dropped by the WebView and never reaches disk.
+    const where = await saveBlob(blob, `word-atlas-anki-${dayKey()}.csv`);
+    toast(
+      where === "shell"
+        ? `已导出 ${count} 个词（Anki CSV）到下载目录`
+        : `已导出 ${count} 个词（Anki CSV）`,
+      "ok",
+    );
   };
   const restore = async (f: File) => {
     if (f.size > 30 * 1024 * 1024) return toast("文件超过 30 MiB，无法导入。请选择词光导出的备份文件。", "warn");
+    const existing = Object.keys(store.get().progress.cards).length;
+    if (existing && !confirm(`导入备份会覆盖当前 ${existing} 个词的学习记录，确定继续？`)) return;
     const r = importAnyBackup(await f.text());
     if (!r.ok) return toast(r.error, "warn");
     const days = r.days ? `、${r.days} 天记录` : "";
@@ -217,13 +228,42 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
           <h3 className="eyebrow">学习设置</h3>
 
           <Group label="学习节奏" />
-          <Field label="每日新词" hint="每天可设 1–200 个新词，复习另计。">
-            <div className="segmented">
-              {[5, 10, 15, 20, 30].map((n) => (
-                <button key={n} className={settings.dailyNew === n ? "is-on" : ""} onClick={() => set({ dailyNew: n })}>
-                  {n}
-                </button>
-              ))}
+          <Field label="每日新词" hint="复习不设上限，算法只安排快要遗忘的词。">
+            <div className="daily-new-control">
+              <div className="segmented">
+                {[5, 10, 15, 20, 30, 50].map((n) => (
+                  <button key={n} className={settings.dailyNew === n ? "is-on" : ""} onClick={() => set({ dailyNew: n })}>
+                    {n}
+                  </button>
+                ))}
+              </div>
+              <label className="daily-new-custom">
+                <span>自定义</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={100}
+                  inputMode="numeric"
+                  aria-label="自定义每日新词数"
+                  value={customDaily}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    setCustomDaily(raw);
+                    const n = parseInt(raw, 10);
+                    if (Number.isFinite(n) && n >= 1 && n <= 100) set({ dailyNew: n });
+                  }}
+                  onBlur={() => {
+                    const n = parseInt(customDaily, 10);
+                    if (!Number.isFinite(n)) {
+                      setCustomDaily(String(settings.dailyNew));
+                    } else {
+                      const clamped = Math.max(1, Math.min(100, Math.round(n)));
+                      set({ dailyNew: clamped });
+                      setCustomDaily(String(clamped));
+                    }
+                  }}
+                />
+              </label>
             </div>
           </Field>
           <Field label="学习起点" hint="只影响之后安排的新词，已学词的复习和当前这一轮保持不变。">
@@ -442,7 +482,17 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
           <Group label="习惯" />
           <Toggle label="例句中文先模糊" hint="点一下模糊的中文就显示，离开词卡后恢复模糊。" on={settings.blurZh} set={(v) => set({ blurZh: v })} />
           <Toggle label="每日开屏动画" on={settings.splash} set={(v) => set({ splash: v })} />
-          <Toggle label="复习时加入拼写题" on={settings.spell} set={(v) => set({ spell: v })} />
+          <Toggle
+            label="复习时加入拼写题"
+            on={settings.spell}
+            set={(v) => {
+              set({ spell: v });
+              if (!v) {
+                const nextSettings = { ...store.get().settings, spell: false };
+                store.progress((p) => applySpellSetting(atlas, p, nextSettings));
+              }
+            }}
+          />
           {privateAvailable && (
             <Field label="词库" hint="本地词库仅供当前开发环境使用。">
               <div className="segmented">

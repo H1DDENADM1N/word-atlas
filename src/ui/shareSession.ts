@@ -6,11 +6,14 @@ import { Rating } from "../store/srs";
 import type { ActiveSession } from "../store/store";
 import { toast } from "./Toast";
 
-const SERIF = '"Fraunces Variable", "Songti SC", "Noto Serif SC", Georgia, serif';
-const SANS = '-apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
+const SERIF =
+  '"Fraunces Variable", "Songti SC", "Noto Serif SC", Georgia, serif';
+const SANS =
+  '-apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
 
 /** Distinct words studied this session. The card shows at most 9 thumbnails but reports them all. */
-export const sessionWordCount = (s: ActiveSession) => new Set(s.steps.map((x) => x.id)).size;
+export const sessionWordCount = (s: ActiveSession) =>
+  new Set(s.steps.map((x) => x.id)).size;
 
 /** A 4:5 "today I learned" card: a mosaic of the session's illustrations plus first-try accuracy. */
 export async function shareSession(atlas: Atlas, s: ActiveSession) {
@@ -73,12 +76,18 @@ export async function shareSession(atlas: Atlas, s: ActiveSession) {
     ctx.fillStyle = "#8A8C96";
     const tag = "一词一画，学在语境里";
     ctx.fillText(tag, W - pad - ctx.measureText(tag).width, H - 60);
-    const blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/png"));
+    const blob = await new Promise<Blob | null>((r) =>
+      c.toBlob(r, "image/png"),
+    );
     if (!blob) throw new Error();
     const file = new File([blob], `word-atlas-${d.toISOString().slice(0, 10)}.png`, { type: "image/png" });
-    if (navigator.canShare?.({ files: [file] })) {
-      await navigator.share({ files: [file] }).catch(() => null);
-      return;
+    if (navigator.canShare?.({ files: [file] }) && typeof navigator.share === "function") {
+      try {
+        await navigator.share({ files: [file] });
+        return;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+      }
     }
     const where = await saveBlob(blob, file.name, { title: "学习卡 · 词光 Word Atlas" });
     // The shell announces the save itself and then opens the share sheet.

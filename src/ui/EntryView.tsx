@@ -12,6 +12,8 @@ import { Illustration } from "./Illustration";
 import { LookupText, LookupWord } from "./Lookup";
 import { Speak } from "./Speak";
 import { shareWord } from "./share";
+import { openWord } from "../lib/router";
+import { InteractiveSentence } from "./WordLookup";
 
 export function Highlight({ text, word }: { text: string; word: string }) {
   const parts = splitHighlight(text, word);
@@ -200,11 +202,17 @@ export function EntryView({ entry, mode = "detail", eager = true }: { entry: Ent
   const topicIdx = atlas.topics.findIndex((t) => t[0] === entry.topic);
   const topic = atlas.topics[topicIdx];
   const exUrls = [atlas.audio(entry, "ex"), atlas.audio(entry, "ex2")];
-  const famLinks = entry.fam.map((f) => {
+  const lookupRelation = (raw: string) => {
     // "librarian (n.)" prints with its part of speech but is looked up without it.
-    const word = f.replace(/\s*\(.*\)\s*$/, "").trim();
-    return { label: f, word };
-  });
+    const word = raw.replace(/\s*\(.*\)\s*$/, "").trim();
+    const hit =
+      atlas.byWord.get(word.toLowerCase()) ??
+      atlas.byWord.get(raw.trim().toLowerCase());
+    return { label: raw, word, id: hit && hit.id !== entry.id ? hit.id : undefined };
+  };
+  const famLinks = entry.fam.map(lookupRelation);
+  const synLinks = entry.syn.map(lookupRelation);
+  const antLinks = entry.ant.map(lookupRelation);
   const status = card ? (isMastered(card) ? "已掌握" : "学习中") : null;
   // A flat list can only be split when the card has more than one sense to
   // split it across; single-sense cards keep the old one-line treatment.
@@ -216,21 +224,46 @@ export function EntryView({ entry, mode = "detail", eager = true }: { entry: Ent
   return (
     <article className={`entry entry-${mode}`}>
       <div className="entry-art">
-        <Illustration src={atlas.img(entry)} word={entry.w} topic={topicIdx} eager={eager} alt={`${entry.w} 插画`} />
+        <Illustration
+          src={atlas.img(entry)}
+          word={entry.w}
+          topic={topicIdx}
+          eager={eager}
+          alt={`${entry.w} 插画`}
+        />
       </div>
       <div className="entry-body">
         <header className="entry-head">
           <div className="entry-tags">
-            <span className={`chip chip-level lv-${entry.cefr}`}>{entry.cefr}</span>
+            <span className={`chip chip-level lv-${entry.cefr}`}>
+              {entry.cefr}
+            </span>
             {topic && <span className="chip">{topic[1]}</span>}
-            {status && <span className={`chip chip-status ${status === "已掌握" ? "is-done" : ""}`}>{status}</span>}
+            {status && (
+              <span
+                className={`chip chip-status ${status === "已掌握" ? "is-done" : ""}`}
+              >
+                {status}
+              </span>
+            )}
           </div>
           {mode === "detail" && (
             <div className="entry-actions">
-              <button className={`icon-btn ${saved ? "is-on" : ""}`} onClick={() => toggleBookmark(entry.id)} aria-pressed={saved} aria-label={saved ? "取消收藏" : "收藏"} title={saved ? "取消收藏" : "收藏"}>
+              <button
+                className={`icon-btn ${saved ? "is-on" : ""}`}
+                onClick={() => toggleBookmark(entry.id)}
+                aria-pressed={saved}
+                aria-label={saved ? "取消收藏" : "收藏"}
+                title={saved ? "取消收藏" : "收藏"}
+              >
                 {saved ? <BookmarkCheck size={19} /> : <Bookmark size={19} />}
               </button>
-              <button className="icon-btn" onClick={() => shareWord(atlas, entry)} aria-label="生成分享卡片" title="生成分享卡片">
+              <button
+                className="icon-btn"
+                onClick={() => shareWord(atlas, entry)}
+                aria-label="生成分享卡片"
+                title="生成分享卡片"
+              >
                 <Share2 size={19} />
               </button>
             </div>
@@ -296,9 +329,21 @@ export function EntryView({ entry, mode = "detail", eager = true }: { entry: Ent
             <ul className="examples">
               {entry.ex.map((x, i) => (
                 <li key={i}>
-                  {entry.ex.length > 1 && <span className={`ex-tag ${i ? "is-ielts" : ""}`}>{i ? "雅思语境" : "日常"}</span>}
+                  {entry.ex.length > 1 && (
+                    <span className={`ex-tag ${i ? "is-ielts" : ""}`}>
+                      {i ? "雅思语境" : "日常"}
+                    </span>
+                  )}
                   <p className="ex-en" lang="en">
-                    <LookupText text={x.en} word={entry.w} />
+                    {mode === "detail" ? (
+                      <InteractiveSentence
+                        text={x.en}
+                        word={entry.w}
+                        entryId={entry.id}
+                      />
+                    ) : (
+                      <Highlight text={x.en} word={entry.w} />
+                    )}
                     <Speak url={exUrls[i] ?? null} text={x.en} accent={i === 1 && exUrls[1] ? "us" : accent} rate={i === 1 ? ieltsRate : dailyRate} size="sm" className="ex-speak" />
                   </p>
                   <ExZh text={x.zh} veil={veil} />
@@ -333,7 +378,7 @@ export function EntryView({ entry, mode = "detail", eager = true }: { entry: Ent
           </section>
         )}
 
-        {(famLinks.length > 0 || entry.root?.length || entry.syn.length > 0 || entry.ant.length > 0) && (
+        {(famLinks.length > 0 || entry.root?.length || synLinks.length > 0 || antLinks.length > 0) && (
           <section className="block relations">
             {famLinks.length > 0 && (
               <div>
@@ -355,7 +400,7 @@ export function EntryView({ entry, mode = "detail", eager = true }: { entry: Ent
                 </p>
               </div>
             )}
-            {entry.syn.length > 0 && (
+            {synLinks.length > 0 && (
               <div>
                 <h3 className="eyebrow">近义</h3>
                 {grouped ? (
@@ -384,13 +429,24 @@ export function EntryView({ entry, mode = "detail", eager = true }: { entry: Ent
                 )}
               </div>
             )}
-            {entry.ant.length > 0 && (
+            {antLinks.length > 0 && (
               <div>
                 <h3 className="eyebrow">反义</h3>
                 <p>
-                  {entry.ant.map((s) => (
-                    <LookupWord key={s} label={s} />
-                  ))}
+                  {antLinks.map((a) =>
+                    a.id && mode === "detail" ? (
+                      <button
+                        type="button"
+                        key={a.label}
+                        className="link"
+                        onClick={() => openWord(a.id!)}
+                      >
+                        {a.label}
+                      </button>
+                    ) : (
+                      <span key={a.label}>{a.label}</span>
+                    ),
+                  )}
                 </p>
               </div>
             )}
@@ -408,7 +464,11 @@ export function EntryView({ entry, mode = "detail", eager = true }: { entry: Ent
 
         {mode === "detail" && card && (
           <p className="memory-note">
-            {card.due <= Date.now() ? "现在可以复习" : `下次复习 ${formatInterval(card.due - Date.now())}后`} · 记忆稳定度 {card.s < 1 ? "<1" : Math.round(card.s)} 天 · 已复习 {card.reps} 次
+            {card.due <= Date.now()
+              ? "现在可以复习"
+              : `下次复习 ${formatInterval(card.due - Date.now())}后`}{" "}
+            · 记忆稳定度 {card.s < 1 ? "<1" : Math.round(card.s)} 天 · 已复习{" "}
+            {card.reps} 次
           </p>
         )}
       </div>
