@@ -1060,6 +1060,12 @@ public class MainActivity extends Activity {
             ListenService.setRepeatMode(MainActivity.this, mode);
         }
 
+        /** The mini player's scrubber: jump to the word at this list position. */
+        @JavascriptInterface
+        public void listenSeek(int index) {
+            ListenService.seek(MainActivity.this, index);
+        }
+
         @JavascriptInterface
         public void listenStop() {
             ListenService.command(MainActivity.this, ListenService.ACTION_STOP);

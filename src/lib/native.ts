@@ -44,6 +44,8 @@ interface Shell {
   listenNext?(): void;
   listenPrev?(): void;
   listenRepeat?(mode: string): void;
+  /** Jump straight to a list position — the mini player's scrubber. */
+  listenSeek?(index: number): void;
   listenStop?(): void;
   /** Lightweight `{open,index,playing,repeat,total}` state. */
   listenStatus?(): string;

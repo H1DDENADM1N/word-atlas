@@ -222,6 +222,39 @@ export function prevListen() {
   step(-1);
 }
 
+/**
+ * Jump to a word by its place in the list — the mini player's scrubber.
+ *
+ * The list is the timeline here, so seeking is picking another track rather
+ * than moving inside one file. The shell exposes a direct seek; an older APK
+ * without it still gets the right word by restarting the session on that
+ * index, which is what it does for an accent switch too.
+ */
+export function seekListen(index: number) {
+  const total = snapshot.tracks.length;
+  if (!snapshot.open || total === 0) return;
+  const target = Math.max(0, Math.min(total - 1, Math.floor(index)));
+  if (target === snapshot.index) return;
+
+  if (nativePlayback()) {
+    if (shell!.listenSeek) shell!.listenSeek(target);
+    else
+      shell!.listenStart!(
+        JSON.stringify({
+          tracks: snapshot.tracks,
+          index: target,
+          repeat: snapshot.repeat,
+          gapMs: GAP_MS,
+          autoplay: snapshot.playing,
+        }),
+      );
+  } else {
+    web?.jump(target);
+  }
+  emit({ index: target });
+  writeSaved();
+}
+
 export function setListenRepeat(mode: RepeatMode) {
   if (!snapshot.open || snapshot.repeat === mode) return;
   if (nativePlayback()) shell!.listenRepeat?.(mode);

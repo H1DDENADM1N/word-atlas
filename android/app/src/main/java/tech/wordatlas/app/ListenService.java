@@ -179,6 +179,23 @@ public class ListenService extends Service {
         });
     }
 
+    /**
+     * Jump to a list position from the mini player's scrubber.
+     *
+     * <p>The list is the timeline in this player — one entry is one word — so a
+     * seek is just another playIndex, keeping the current play/pause state.
+     */
+    static void seek(Context context, final int index) {
+        final ListenService service = instance;
+        if (service == null) return;
+        service.handler.post(new Runnable() {
+            @Override
+            public void run() {
+                service.playIndex(index, service.playing);
+            }
+        });
+    }
+
     /** The notification permission may have just been granted. */
     static void refreshNotification() {
         final ListenService service = instance;
