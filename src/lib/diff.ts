@@ -1,7 +1,7 @@
 import { same } from "./typing";
 
-export type TypedTokenKind = "same" | "wrong" | "extra";
-export type ExpectedTokenKind = "same" | "missing";
+export type TypedTokenKind = "same" | "wrong" | "extra" | "gap";
+export type ExpectedTokenKind = "same" | "missing" | "gap";
 
 export interface TypedToken {
   ch: string;
@@ -22,6 +22,9 @@ export interface SpellingDiff {
  * LCS-based character diff between a learner's spelling and the expected text.
  * Comparison is case-insensitive on normalized characters while preserving
  * display characters in the output tokens.
+ *
+ * The two token arrays always have the same length: columns where only one
+ * side has a letter are padded with an empty "gap" token on the other side.
  */
 export function diffSpelling(typed: string, expected: string): SpellingDiff {
   const a = Array.from(typed.normalize("NFC").trim());
@@ -56,15 +59,17 @@ export function diffSpelling(typed: string, expected: string): SpellingDiff {
   const typedTokens: TypedToken[] = [];
   const expectedTokens: ExpectedToken[] = [];
 
+  // Both rows get one cell per column. A letter present on only one side is
+  // padded with an empty "gap" cell on the other, so matched letters stay in
+  // the same column and insertions/deletions don't shift the rest of the word.
   const emitGap = (aStart: number, aEnd: number, bStart: number, bEnd: number) => {
     const aLen = aEnd - aStart;
     const bLen = bEnd - bStart;
     const subs = Math.min(aLen, bLen);
-    for (let k = 0; k < aLen; k++) {
-      typedTokens.push({ ch: a[aStart + k], kind: k < subs ? "wrong" : "extra" });
-    }
-    for (let k = 0; k < bLen; k++) {
-      expectedTokens.push({ ch: b[bStart + k], kind: "missing" });
+    const width = Math.max(aLen, bLen);
+    for (let k = 0; k < width; k++) {
+      typedTokens.push(k < aLen ? { ch: a[aStart + k], kind: k < subs ? "wrong" : "extra" } : { ch: "", kind: "gap" });
+      expectedTokens.push(k < bLen ? { ch: b[bStart + k], kind: "missing" } : { ch: "", kind: "gap" });
     }
   };
 

@@ -6,7 +6,6 @@ import { play, stopAudio } from "../lib/audio";
 import { readEntry } from "../lib/read";
 import { burst } from "../lib/burst";
 import { haptic, typingFeedback } from "../lib/feedback";
-import { diffSpelling } from "../lib/diff";
 import { cue } from "../lib/sound";
 import { currentLocation, go, openWord } from "../lib/router";
 import { focusField, revealField } from "../lib/keyboard";
@@ -23,6 +22,7 @@ import { Galaxy } from "../galaxy/Galaxy";
 import { AmbiencePicker } from "../ui/Ambience";
 import { Ring } from "../ui/Ring";
 import { Speak } from "../ui/Speak";
+import { SpellDiff } from "../ui/SpellDiff";
 import { shareSession } from "../ui/shareSession";
 
 function LoadError({ onRetry }: { onRetry: () => void }) {
@@ -409,38 +409,6 @@ function SpellPrompt({ entry, refw, hints }: { entry: Entry; refw: WordRef; hint
   );
 }
 
-function SpellDiffView({ typed, expected }: { typed: string; expected: string }) {
-  const diff = useMemo(() => diffSpelling(typed, expected), [typed, expected]);
-  return (
-    <div className="spell-diff" aria-label="拼写对比">
-      <div className="spell-diff-row">
-        <span className="spell-diff-label">你的拼写</span>
-        <span className="spell-diff-word" lang="en">
-          {diff.typed.length ? (
-            diff.typed.map((tok, i) => (
-              <span key={i} className={`diff-ch diff-${tok.kind}`}>
-                {tok.ch}
-              </span>
-            ))
-          ) : (
-            <span className="muted">（未输入）</span>
-          )}
-        </span>
-      </div>
-      <div className="spell-diff-row">
-        <span className="spell-diff-label">正确拼写</span>
-        <span className="spell-diff-word" lang="en">
-          {diff.expected.map((tok, i) => (
-            <span key={i} className={`diff-ch diff-${tok.kind}`}>
-              {tok.ch}
-            </span>
-          ))}
-        </span>
-      </div>
-    </div>
-  );
-}
-
 function SpellInput({ entry, pending, hints, inputRef, onHint, onSubmit }: { entry: Entry; pending?: { correct: boolean; value: string }; hints: number; inputRef?: React.RefObject<HTMLInputElement | null>; onHint: () => void; onSubmit: (v: string) => void }) {
   const [value, setValue] = useState("");
   const fallbackRef = useRef<HTMLInputElement>(null);
@@ -469,7 +437,7 @@ function SpellInput({ entry, pending, hints, inputRef, onHint, onSubmit }: { ent
       }}
     >
       {pending && !pending.correct ? (
-        <SpellDiffView typed={pending.value} expected={target} />
+        <SpellDiff typed={pending.value} expected={target} />
       ) : (
         <div className="slots" aria-hidden="true" onClick={() => input.current?.focus()}>
           {Array.from({ length: slotCount }, (_, i) => {

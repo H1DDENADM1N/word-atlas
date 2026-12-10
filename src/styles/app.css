@@ -6678,57 +6678,63 @@ a:hover .mark-needle,
 .spell-input[readonly] {
   pointer-events: none;
 }
+/* Same surface language as the bottom word-meaning card: rounded,
+   frosted semi-transparent paper and the raised shadow.
+   Both rows are cells of ONE grid, so column N is the same letter in both
+   rows; the inline grid-template-columns sets one column per diff position. */
 .spell-diff {
   width: min(100%, 540px);
   margin: 0 auto;
   padding: 14px 18px;
-  border-radius: var(--r);
-  background: var(--card);
+  border-radius: var(--shape-2xl);
+  background: color-mix(in oklab, var(--card) 86%, transparent);
   border: 1px solid var(--line-strong);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-lg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   display: grid;
-  gap: 8px;
-  text-align: left;
-}
-.spell-diff-row {
-  display: grid;
-  grid-template-columns: 4.8em 1fr;
   align-items: baseline;
-  gap: 10px;
+  row-gap: 10px;
+  text-align: left;
 }
 .spell-diff-label {
   font-size: 12.5px;
   font-weight: 600;
   color: var(--ink-3);
   white-space: nowrap;
-}
-.spell-diff-word {
-  font: 600 clamp(18px, 3.8vw, 24px) / 1.45 var(--serif);
-  letter-spacing: 0.02em;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  margin-right: 10px;
 }
 .spell-diff-practice {
   position: relative;
   z-index: 1;
   width: min(100%, 640px);
 }
-.spell-diff-practice .spell-diff-word {
-  font: 500 clamp(15px, 2.8vw, 19px) / 1.55 var(--mono);
+/* Keep the original typeface: the study card uses --serif and the practice
+   card uses --mono. Only the size and the column alignment changed. */
+.diff-ch {
+  font: 600 26px / 1.45 var(--serif);
+  letter-spacing: 0.02em;
+  text-align: center;
+  white-space: pre;
+  border-radius: var(--shape-xs);
+}
+.spell-diff-practice .diff-ch {
+  font: 500 26px / 1.55 var(--mono);
   letter-spacing: 0.01em;
 }
-.diff-ch {
-  border-radius: var(--shape-xs);
+/* An empty cell still occupies its column, so later letters stay in step. */
+.diff-gap {
+  color: transparent;
 }
 .diff-same {
   color: var(--ink);
 }
+/* Colour and tint carry the correction; no strike-through or underline so
+   the letters stay easy to read at the lookup card's word size. */
 .diff-wrong,
 .diff-extra {
   color: var(--terra-ink);
   background: var(--terra-soft);
-  text-decoration: line-through;
-  text-decoration-thickness: 1.5px;
   padding: 0 2px;
   margin: 0 0.5px;
 }
@@ -6736,7 +6742,6 @@ a:hover .mark-needle,
   color: var(--sage-ink);
   background: var(--sage-soft);
   font-weight: 700;
-  box-shadow: inset 0 -2px 0 var(--sage);
   padding: 0 2px;
   margin: 0 0.5px;
 }
