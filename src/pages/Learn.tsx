@@ -1,5 +1,5 @@
 import { ArrowRight, ArrowUpRight, Check, Lightbulb, RotateCcw, Share2, Volume2, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { prefetch, useAtlas, useEntry } from "../atlas/context";
 import type { Entry, WordRef } from "../atlas/types";
 import { play, stopAudio } from "../lib/audio";
@@ -8,7 +8,7 @@ import { burst } from "../lib/burst";
 import { haptic, typingFeedback } from "../lib/feedback";
 import { cue } from "../lib/sound";
 import { currentLocation, go, openWord } from "../lib/router";
-import { focusField, revealField } from "../lib/keyboard";
+import { focusField, restoreField, revealField } from "../lib/keyboard";
 import { accepts, spellingsOf } from "../lib/spelling";
 import { gap, normalize } from "../lib/text";
 import { clampSpellInput, typingDelta } from "../lib/typing";
@@ -302,7 +302,7 @@ function Quiz({ step, session, onRetry }: { step: Step & { kind: QuizKind }; ses
   const sentence = entry.ex[0] ? gap(entry.ex[0].en, entry.w) : null;
 
   return (
-    <div className={`quiz quiz-${step.kind} ${pending ? (pending.correct ? "is-right" : "is-wrong") : ""}`}>
+    <div className={`quiz quiz-${step.kind} ${sentence ? "has-cloze" : ""} ${pending ? (pending.correct ? "is-right" : "is-wrong") : ""}`}>
       <p className="stage-label">
         <span className={`dot ${step.retry ? "dot-retry" : "dot-review"}`} />
         {step.retry ? "错词再练 · " : ""}
@@ -334,7 +334,15 @@ function Quiz({ step, session, onRetry }: { step: Step & { kind: QuizKind }; ses
                 entry.senses[0].zh
               )}
             </p>
-            {sentence && pending && <p className="cloze-zh">{entry.ex[0].zh}</p>}
+            {/* The translation completes the sentence, but it must not be
+                *added* on answering: one extra line would push the picture and
+                the sentence up under the verdict card. It is laid out from the
+                start and merely hidden until the blank is filled. */}
+            {sentence && (
+              <p className={`cloze-zh ${pending ? "" : "is-reserved"}`} aria-hidden={!pending}>
+                {entry.ex[0].zh}
+              </p>
+            )}
           </div>
         )}
         {step.kind === "listen" && (
@@ -351,10 +359,11 @@ function Quiz({ step, session, onRetry }: { step: Step & { kind: QuizKind }; ses
         {step.kind === "spell" && <SpellPrompt entry={entry} refw={ref} hints={hints} />}
       </section>
 
-      {/* The answer zone keeps a steady footprint: on a phone the options are
-          replaced by the feedback card instead of being covered by it, so all
-          four choices and the "继续" button share one screen. */}
-      <div className={`answer-zone ${pending ? "is-answered" : ""}`}>
+      {/* The answer zone keeps a steady footprint: on a phone the verdict takes
+          the options' exact slot instead of being added under them, so the four
+          choices, then the verdict, always occupy the same band at the bottom
+          and the prompt above never has to move. */}
+      <div className={`answer-zone ${step.kind === "spell" ? "" : "has-options"} ${pending ? "is-answered" : ""}`}>
         {step.kind === "spell" ? (
           <SpellInput entry={entry} pending={pending} hints={hints} onHint={() => setHints((h) => Math.min(entry.w.length - 1, h + 1))} onSubmit={(v) => submit(v, accepts(v, entry.w))} />
         ) : (
@@ -403,7 +412,7 @@ function SpellPrompt({ entry, refw, hints }: { entry: Entry; refw: WordRef; hint
             <LookupText text={sentence.after} />
           </p>
         )}
-        <Speak url={atlas.audio(entry, accent)} text={entry.w} accent={accent} size="sm" label="播放发音" />
+        <Speak url={atlas.audio(entry, accent)} text={entry.w} accent={accent} size="sm" label="播放发音" keepFocus refocus={() => restoreField(document.querySelector<HTMLInputElement>(".spell-input"))} />
       </div>
     </div>
   );
@@ -501,27 +510,53 @@ function Feedback({ entry, refw, correct, onNext }: { entry: Entry; refw: WordRe
   const dailyRate = useStore((s) => s.settings.exRateDaily);
   const btn = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLDivElement>(null);
+  const [tight, setTight] = useState(false);
+  useLayoutEffect(() => {
+    const el = box.current;
+    // Only the phone layout puts the verdict in the answers' slot; on a wide
+    // screen it is simply added under them and has room of its own.
+    if (!window.matchMedia("(max-width: 759px)").matches) return;
+    const row = el?.parentElement?.querySelector<HTMLElement>(".options");
+    if (!el || !row) return;
+    // The card lives in the band the four answers left. When the scene is
+    // scaled up, or the screen is narrower than the CSS was written for, the
+    // card can still come out taller than that band — and then the prompt above
+    // would have to give up height, which is the jump this whole exercise is
+    // about. The example is the block to drop: it is the longest, and on a
+    // picture question it is printed above the answers already.
+    if (el.getBoundingClientRect().height > row.getBoundingClientRect().height + 1) setTight(true);
+  }, []);
   useEffect(() => {
     btn.current?.focus({ preventScroll: true });
-    // The card is taller than the four options it replaced, so on a phone its
-    // lower half can start below the fold.
-    box.current?.scrollIntoView({ block: "nearest" });
+    // The card is drawn in the slot the four options just had, so it is already
+    // in view and nothing below it has to move. Only a card that outgrows that
+    // slot — a very large text scale on a very short screen — gets a nudge,
+    // and only far enough to show the button.
+    const el = box.current;
+    if (!el) return;
+    const visible = window.visualViewport?.height ?? window.innerHeight;
+    if (el.getBoundingClientRect().bottom > visible - 4) el.scrollIntoView({ block: "end", behavior: "smooth" });
   }, []);
   const ex = entry.ex[0];
   return (
-    <div ref={box} className={`feedback ${correct ? "is-right" : "is-wrong"}`} role="status">
+    <div ref={box} className={`feedback ${correct ? "is-right" : "is-wrong"} ${tight ? "is-tight" : ""}`} role="status">
       <div className="feedback-inner">
         <Illustration src={atlas.img(entry, "thumb")} word={entry.w} topic={refw.topic} className="feedback-art" />
         <div className="feedback-text">
           <p className="feedback-verdict">{correct ? "答对了" : "这次没答对，看看词义再试"}</p>
-          <button type="button" className="feedback-word" onClick={() => openWord(entry.id)} aria-label={`查看 ${entry.w} 的词卡`}>
-            <b lang="en">{entry.w}</b>
-            <span className="ipa">{entry.uk || entry.us}</span>
-            <ArrowUpRight size={15} strokeWidth={2.2} className="feedback-go" aria-hidden="true" />
-          </button>
-          <div className="feedback-tools">
-            <Speak url={atlas.audio(refw, accent)} text={entry.w} accent={accent} size="sm" label="播放发音" />
-            {ex && <Speak url={atlas.audio(entry, "ex")} text={ex.en} accent={accent} rate={dailyRate} size="sm" label="播放例句" />}
+          {/* The word and its two recordings belong together: on a phone they
+              share a row when they fit, which is the line that keeps the card
+              inside the band the four options had. */}
+          <div className="feedback-head">
+            <button type="button" className="feedback-word" onClick={() => openWord(entry.id)} aria-label={`查看 ${entry.w} 的词卡`}>
+              <b lang="en">{entry.w}</b>
+              <span className="ipa">{entry.uk || entry.us}</span>
+              <ArrowUpRight size={15} strokeWidth={2.2} className="feedback-go" aria-hidden="true" />
+            </button>
+            <div className="feedback-tools">
+              <Speak url={atlas.audio(refw, accent)} text={entry.w} accent={accent} size="sm" label="播放发音" />
+              {ex && <Speak url={atlas.audio(entry, "ex")} text={ex.en} accent={accent} rate={dailyRate} size="sm" label="播放例句" />}
+            </div>
           </div>
           <p className="feedback-zh">
             {entry.senses

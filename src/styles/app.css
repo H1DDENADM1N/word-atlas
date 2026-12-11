@@ -3618,6 +3618,11 @@ html.is-search {
   color: var(--ink-3);
   font-size: 14.5px;
 }
+/* Laid out before the answer, shown with it: adding this line only after the
+   question is answered would shove the picture and the sentence upwards. */
+.cloze-zh.is-reserved {
+  visibility: hidden;
+}
 .prompt-listen {
   display: grid;
   justify-items: center;
@@ -3886,6 +3891,16 @@ html.is-search {
 .is-wrong .feedback-verdict {
   color: var(--terra-ink);
 }
+/* The headword and its recordings share a row: the word is the way into the
+   entry, the two buttons are how it sounds, and keeping them together saves the
+   card a line — the line it cannot afford on a phone. */
+.feedback-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  min-width: 0;
+}
 /* The headword is the way into the full entry: the dashes say it can be
    tapped, the arrow says where it goes. */
 .feedback-word {
@@ -3925,6 +3940,9 @@ html.is-search {
   gap: 6px;
   margin-top: 2px;
 }
+.feedback-head .feedback-tools {
+  margin-top: 0;
+}
 .feedback-tools .speak {
   min-height: 42px;
 }
@@ -3941,6 +3959,12 @@ html.is-search {
   margin-top: 6px;
   padding-top: 8px;
   border-top: 1px solid var(--line);
+}
+/* Measuring escape hatch, set only when the card still comes out taller than
+   the answers it replaced (see Feedback): the example is what goes, so the card
+   can never push the question upwards. */
+.feedback.is-tight .feedback-sentence {
+  display: none;
 }
 .feedback-ex {
   display: block;
@@ -4024,6 +4048,13 @@ html.is-search {
   .prompt-picture .illo {
     width: min(100%, 300px, calc(26 * var(--dvh)));
   }
+  /* A picture question's sentence gains a line the moment the blank is filled —
+     the answer is longer than the blank it replaces. Pinned to the top of the
+     prompt, that growth goes downwards instead of lifting the picture out of
+     the place the learner is looking at. */
+  .quiz-picture .prompt {
+    justify-content: flex-start;
+  }
   .listen-orb {
     width: min(148px, calc(19 * var(--dvh)));
     height: min(148px, calc(19 * var(--dvh)));
@@ -4046,9 +4077,35 @@ html.is-search {
        comfortable arc. */
     padding-bottom: calc(26px + env(safe-area-inset-bottom));
   }
-  /* Answered: the verdict takes the options' place, so nothing overlaps. */
+  /* The answers and the verdict share one slot, so answering happens in place:
+     the four options keep the band they occupied and the verdict is drawn over
+     it. The prompt above therefore never changes height, and the picture, the
+     sentence and the word do not slide up the screen when a question is
+     answered. */
+  .answer-zone.has-options {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "slot";
+  }
+  .answer-zone.has-options > .options,
+  .answer-zone.has-options > .feedback {
+    grid-area: slot;
+  }
+  /* The options are what give the slot its height, so they must keep their own
+     height and not stretch into a verdict that came out taller — the verdict
+     measures against them. */
+  .answer-zone.has-options > .options {
+    align-self: start;
+  }
+  /* The verdict sits where the last answer row was, so the thumb lands on the
+     same spot it would have tapped. */
+  .answer-zone.has-options > .feedback {
+    align-self: end;
+  }
+  /* Answered: the options stay in the layout — invisible and inert — because
+     they are what gives the slot its height. */
   .answer-zone.is-answered .options {
-    display: none;
+    visibility: hidden;
+    pointer-events: none;
   }
   .options {
     gap: 10px;
@@ -4063,10 +4120,58 @@ html.is-search {
   .options-en .option span {
     font-size: 19px;
   }
+  /* The verdict is a card, not a page: it condenses what the question was
+     about — the word, the recordings, the meaning, the example — into the band
+     the four options had. Anything longer is clamped, not pushed. */
   .feedback-inner {
-    padding: 12px;
+    padding: 10px 12px;
     border-radius: var(--shape-xl);
-    gap: 10px 12px;
+    gap: 6px 12px;
+  }
+  .feedback-text {
+    gap: 2px;
+  }
+  .feedback-verdict {
+    font-size: 12px;
+    line-height: 1.3;
+  }
+  .feedback-word b {
+    font-size: 20px;
+  }
+  .feedback-tools {
+    gap: 6px;
+    margin-top: 0;
+  }
+  .feedback-tools .speak {
+    min-height: 34px;
+  }
+  .feedback-zh {
+    font-size: 12.5px;
+    line-height: 1.4;
+  }
+  /* Long IELTS examples get two lines here; the full text lives on the word
+     card the headword leads to. */
+  .feedback-ex,
+  .feedback-zh {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+  .feedback-sentence {
+    margin-top: 4px;
+    padding-top: 6px;
+    gap: 0;
+  }
+  .feedback-ex {
+    font-size: 13.5px;
+  }
+  /* A picture question already prints the sentence above, blank filled in, and
+     the translation with it. Repeating both here would make the card outgrow
+     the answers it replaced; the recordings stay, and the full example is one
+     tap away on the word card. */
+  .quiz-picture.has-cloze .feedback-sentence {
+    display: none;
   }
   /* The picture and the spell prompts already show the illustration right
      above; repeating its thumbnail would only eat the space. */
@@ -4079,7 +4184,7 @@ html.is-search {
     display: none;
   }
   .feedback .btn {
-    min-height: 44px;
+    min-height: 42px;
   }
   .spell {
     margin-bottom: 0;
@@ -4116,8 +4221,30 @@ html.is-search {
     min-height: 56px;
     padding: 10px 14px;
   }
+  /* The verdict is held to the same shaved height as the four answers. */
+  .feedback-inner {
+    padding: 8px 12px;
+    gap: 4px 12px;
+  }
+  .feedback .btn {
+    min-height: 38px;
+  }
+  /* A short phone has just enough band for the four answers; the example is the
+     one block that can go, and the word card keeps it. */
+  .feedback-sentence {
+    display: none;
+  }
   .stage-label {
     margin-bottom: 6px;
+  }
+}
+
+/* Narrow phones: the verdict sheds a line of translation to stay inside the
+   four answers, which is where the card has to live. The full meaning and the
+   whole example are one tap away on the card the headword opens. */
+@media (max-width: 379px) {
+  .feedback-zh {
+    -webkit-line-clamp: 1;
   }
 }
 

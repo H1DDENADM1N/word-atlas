@@ -25,6 +25,20 @@ export function focusField(el: HTMLInputElement | HTMLTextAreaElement | null) {
 }
 
 /**
+ * Put the caret back after a tap that took the focus away.
+ *
+ * Android closes the soft keyboard the moment the field loses focus, so a
+ * learner who taps「播放发音」in the middle of a spelling question ends up with
+ * the IME gone and the page re-laid out around a shorter viewport. The tap is
+ * still a user gesture, so re-focusing from its handler is allowed to raise the
+ * keyboard again. Nothing happens when the field never lost focus.
+ */
+export function restoreField(el: HTMLInputElement | HTMLTextAreaElement | null) {
+  if (!el || document.activeElement === el) return;
+  focusField(el);
+}
+
+/**
  * Keep the focused field inside the visible area once the keyboard has
  * finished animating. `scrollIntoView` is deliberately deferred: measuring
  * before the resize lands scrolls to the wrong place.
