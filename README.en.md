@@ -143,11 +143,11 @@ The APKs are not in the repository (`.gitignore` excludes them). Two ways in:
 
 | Artifact | Word audio | Use |
 | :--- | :--- | :--- |
-| `word-atlas-android-v1.2.0.apk` | Original ElevenLabs + Commons human takes for 76 words | Share / public distribution |
-| `word-atlas-android-v1.2.0_O.apk` | OALDPEX human (Oxford University Press) | Personal use only, never redistribute |
+| `word-atlas-android-v1.2.1.apk` | Original ElevenLabs + Commons human takes for 76 words | Share / public distribution |
+| `word-atlas-android-v1.2.1_O.apk` | OALDPEX human (Oxford University Press) | Personal use only, never redistribute |
 
 ```bash
-adb install -r word-atlas-android-v1.2.0.apk
+adb install -r word-atlas-android-v1.2.1.apk
 ```
 
 Both packages share one package name and cannot be installed side by side; installing over keeps your study records.
@@ -156,10 +156,11 @@ Requires **Android 7.0 (API 24)** or newer; arm64 devices are the best experienc
 
 ## Versions
 
-Current **v1.2.0** (versionCode 18). Per-release changes and checksums are in [Releases](https://github.com/H1DDENADM1N/word-atlas-android/releases).
+Current **v1.2.1** (versionCode 19). Per-release changes and checksums are in [Releases](https://github.com/H1DDENADM1N/word-atlas-android/releases).
 
 | Version | In one line |
 | :--- | :--- |
+| **v1.2.1** | **Nothing jumps while you answer**: tapping play on a spelling question no longer dismisses the Android keyboard, and after a multiple-choice answer the verdict card takes the four options' own slot (bottom-aligned) instead of being added under them, so the picture, the sentence, the word and its recordings stay put; the card is held to the height of those four options (headword and both recordings share a row, the example and its gloss are clamped to two lines each, a picture question stops repeating the sentence already on screen, and short or narrow screens shed one more block). No word, illustration or recording changed |
 | **v1.2.0** | **Upstream synced to 2026-12**: a mistake book with a drill round, "already known" marking on the card, typo-tolerant search, a two-minute placement test, a 91-day starlight calendar and word-level deletes in the typing studio; plus Anki CSV export (7 columns, UTF-8 with a BOM) and a background listen loop driven by a native media service on Android |
 | **v1.1.3** | **Etymology reaches 97.8%**: the etymology dictionary moves to COCA's 40,000 headwords (39,875 records, up from 19,996), so 6,754 cards become **7,139**, with British spellings and irregular plurals mapped onto the dictionary's own headword (`colour → color`, `children → child`). Same-root rows go from 6,668 cards / 30,238 links to 7,046 / 32,017, and the synonym notes add 706 words. The parser is rewritten for the edition's table markup, and the import also strips 124 leftover generator instructions (`严格按照“…”这样的句式…`) and completes 10 summaries that used to stop mid-sentence (`very`, `danger`, `eager`). No meaning, example, illustration or recording changed |
 | **v1.1.2** | **Seven real-device polish fixes**: the compass mark and the search field now share one centre line (a line-box descender had lifted the mark by 3 px); the −/+ speed steppers are geometric icons aligned with the slider; phone word-card art is square again instead of losing 12.5% off the top and bottom; the full atlas sky marks today's new words in gold just like the mini sky on Today; A1…C2 split the available width evenly at 320 px and 110% interface scale, so C2 is never clipped; "Clear study records" is always warning red (dark Material Expressive used to render it as near-white pink); and the aurora skin gets its `blur(6px)` back behind a word card, with the ribbon animation frozen while the card is open so Android WebView never samples a moving layer. No word, illustration or recording changed |
@@ -213,9 +214,9 @@ python3 scripts/android/build_apk.py
 python3 scripts/android/build_apk.py --flavors share
 python3 scripts/android/build_apk.py --flavors private
 
-# → word-atlas-android-v1.2.0.apk      (share build, original audio)
-# → word-atlas-android-v1.2.0_O.apk    (private build, OALDPEX human audio)
-adb install -r word-atlas-android-v1.2.0.apk
+# → word-atlas-android-v1.2.1.apk      (share build, original audio)
+# → word-atlas-android-v1.2.1_O.apk    (private build, OALDPEX human audio)
+adb install -r word-atlas-android-v1.2.1.apk
 ```
 
 Both packages share one Web bundle, one set of inlined data, one `base.apk` and one `classes.dex`; only the word audio is swapped at packaging time. `--skip-web` reuses the previous `dist-android`.

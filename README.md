@@ -148,11 +148,11 @@ APK 不进仓库（`.gitignore` 已排除）。两种方式：
 
 | 产物 | 单词发音 | 用途 |
 | :--- | :--- | :--- |
-| `word-atlas-android-v1.2.0.apk` | ElevenLabs 原版 + 76 个词的 Commons 真人录音 | 分享 / 公开分发 |
-| `word-atlas-android-v1.2.0_O.apk` | OALDPEX 真人（牛津大学出版社） | 仅自用，不得公开分发 |
+| `word-atlas-android-v1.2.1.apk` | ElevenLabs 原版 + 76 个词的 Commons 真人录音 | 分享 / 公开分发 |
+| `word-atlas-android-v1.2.1_O.apk` | OALDPEX 真人（牛津大学出版社） | 仅自用，不得公开分发 |
 
 ```bash
-adb install -r word-atlas-android-v1.2.0.apk
+adb install -r word-atlas-android-v1.2.1.apk
 ```
 
 两个包同一包名，不能同时安装；切换时覆盖安装即可，学习记录保留。
@@ -161,10 +161,11 @@ adb install -r word-atlas-android-v1.2.0.apk
 
 ## 版本
 
-当前 **v1.2.0**（versionCode 18）。每个版本的改动与校验值见 [Releases](https://github.com/H1DDENADM1N/word-atlas-android/releases)。
+当前 **v1.2.1**（versionCode 19）。每个版本的改动与校验值见 [Releases](https://github.com/H1DDENADM1N/word-atlas-android/releases)。
 
 | 版本 | 一句话 |
 | :--- | :--- |
+| **v1.2.1** | **答题时画面不再抖动**：拼写题点「播放发音」不再收起安卓软键盘；选择题答完后，答题结果卡改为落进四个选项那一格、靠底对齐，图片、句子、单词与发音停在原处不动，卡片本身也压到四个选项的高度以内（词头与两枚发音按钮并成一行，例句与释义各限两行，图片题不再重复上方已显示且已填好空格的例句，矮屏与窄屏再各减一档）。词条、插画与录音一条未动 |
 | **v1.2.0** | **同步上游到 2026-12**：图鉴错词本与突击复习、词卡标熟、拼写容错搜索、2 分钟词汇量小测、90 天星光日历、练习页快捷回删；另加 Anki CSV 导出（7 列，UTF-8 带 BOM），磨耳朵连播在安卓端交给前台媒体服务。 |
 | **v1.1.3** | **词源图景补到 97.8%**：词源词典换成 COCA 40,000 词表（39,875 条，上一版 19,996 条），有词源的词条从 6,754 到 **7,139**，英式拼写与不规则复数按词典自己的词头归一（`colour → color`、`children → child`）；同根词 6,668 → 7,046 张卡（30,238 → 32,017 条链接），补充近义 +706。重写解析器以适配新版竖排表格，顺手洗掉源数据里 124 条残留的生成指令（`严格按照“……”这样的句式……`）与被截断的 10 条小结（`very`、`danger`、`eager` 等）。释义、例句、插画与录音一条未动 |
 | **v1.1.2** | **七处真机细节收尾**：顶栏指南针与搜索框严格共线（原先受行盒基线影响高了 3 px）；例句速度的 −/+ 换成几何图标，与滑条同轴线；手机词卡插画恢复 1:1 方形，不再被 4:3 的框裁掉上下各 12.5%；图鉴的大星图与今日页的迷你星图一样，把当天新学的词标成金色；学习起点 A1…C2 在 320 px 与 110% 界面缩放下六档等分，C2 不再被裁；「清空学习记录」在所有主题下固定为红色警告色（深色 Material Expressive 原本是近白的粉）；极光主题打开词卡时恢复 `blur(6px)` 高斯模糊，并在卡片打开期间冻结极光动画，避免 Android WebView 采样移动图层时闪帧。词条、插画与录音一条未动 |
@@ -218,9 +219,9 @@ python3 scripts/android/build_apk.py
 python3 scripts/android/build_apk.py --flavors share
 python3 scripts/android/build_apk.py --flavors private
 
-# → word-atlas-android-v1.2.0.apk      （分享版，原版发音）
-# → word-atlas-android-v1.2.0_O.apk    （私用版，OALDPEX 真人发音）
-adb install -r word-atlas-android-v1.2.0.apk
+# → word-atlas-android-v1.2.1.apk      （分享版，原版发音）
+# → word-atlas-android-v1.2.1_O.apk    （私用版，OALDPEX 真人发音）
+adb install -r word-atlas-android-v1.2.1.apk
 ```
 
 两个包共用同一份 Web bundle、内联数据、`base.apk` 与 `classes.dex`，只在打包阶段换单词音源；`--skip-web` 可以复用上一次的 `dist-android`。
